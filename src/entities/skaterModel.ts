@@ -60,6 +60,8 @@ export interface Appearance {
    * and leg bones match IK; head stays nearer adult size. Omitted = adult proportions (Fun City / CLT).
    */
   childHeight?: number;
+  /** Subtle torso/thigh width (0 lighter … 1 heavier); 0.5 neutral. Defaults to 0.5 when childHeight is set. */
+  build?: number;
 }
 
 /** Everything the controller can ask the rig to do. All angles in radians. */
@@ -216,6 +218,18 @@ function childProportions(h: number): {
   };
 }
 
+/** Torso/thigh XZ only; mild so 0 and 1 stay caricature-safe. */
+function buildTorsoXZ(b: number): number {
+  const t = Math.max(0, Math.min(1, b));
+  return 1 + (t - 0.5) * 0.12;
+}
+
+function resolveBuild(a: Appearance): number | null {
+  if (a.build !== undefined) return a.build;
+  if (a.childHeight !== undefined) return 0.5;
+  return null;
+}
+
 interface Leg {
   thigh: THREE.Group;
   knee: THREE.Group;
@@ -252,18 +266,24 @@ export class SkaterRig {
   private readonly thighLen: number;
   private readonly shinLen: number;
   private readonly legSpread: number;
+  private readonly legWidthMul: number;
 
   constructor(readonly appearance: Appearance) {
     const a = appearance;
     this.walker = !!a.walks;
     const female = a.gender === 'female';
     const child = a.childHeight !== undefined ? childProportions(a.childHeight) : null;
+    const build = resolveBuild(a);
+    const buildXZ = build !== null ? buildTorsoXZ(build) : 1;
     this.thighLen = child ? THIGH * child.legLen : THIGH;
     this.shinLen = child ? SHIN * child.legLen : SHIN;
     this.legSpread = child ? 0.17 * child.legSpread : 0.17;
+    this.legWidthMul = (child?.bodyXZ ?? 1) * buildXZ;
     let torsoW = female ? 0.38 : 0.44;
     if (child) torsoW *= child.bodyXZ;
+    torsoW *= buildXZ;
     const shoulderX = torsoW / 2 + 0.06;
+    const torsoScaleXZ = (child?.bodyXZ ?? 1) * buildXZ;
 
     this.root.add(this.lean);
     this.lean.add(this.rider);
@@ -276,13 +296,13 @@ export class SkaterRig {
     if (female && a.childHeight === undefined) this.rider.scale.setScalar(0.95);
 
     const hipH = child ? 0.2 * child.bodyY : 0.2;
-    const hipD = child ? 0.24 * child.bodyXZ : 0.24;
+    const hipD = (child ? 0.24 * child.bodyXZ : 0.24) * buildXZ;
     this.hips = box(torsoW - 0.04, hipH, hipD, a.bottomStyle === 'skirt' ? a.top : a.bottom);
     this.rider.add(this.hips);
     if (a.bottomStyle === 'skirt') {
       this.skirt = new THREE.Mesh(SKIRT, flatMaterial(a.bottom));
       this.skirt.castShadow = true;
-      if (child) this.skirt.scale.set(child.bodyXZ, child.bodyY, child.bodyXZ);
+      if (child) this.skirt.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
       this.rider.add(this.skirt);
     }
 
@@ -345,8 +365,14 @@ export class SkaterRig {
     }
 
     if (child) {
-      this.torso.scale.set(child.bodyXZ, child.bodyY, child.bodyXZ);
-      this.head.scale.set(child.headWorld / child.bodyXZ, child.headWorld / child.bodyY, child.headWorld / child.bodyXZ);
+      this.torso.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
+      this.head.scale.set(
+        child.headWorld / torsoScaleXZ,
+        child.headWorld / child.bodyY,
+        child.headWorld / torsoScaleXZ,
+      );
+    } else if (build !== null) {
+      this.torso.scale.set(buildXZ, 1, buildXZ);
     }
   }
 
@@ -552,9 +578,8 @@ export class SkaterRig {
 
     const longPants = a.bottomStyle === 'jeans' || a.bottomStyle === 'flares';
     const flare = a.bottomStyle === 'flares';
-    const child = a.childHeight !== undefined ? childProportions(a.childHeight) : null;
-    const legW = child ? 0.16 * child.bodyXZ : 0.16;
-    const shinW = child ? 0.135 * child.bodyXZ : 0.135;
+    const legW = 0.16 * this.legWidthMul;
+    const shinW = 0.135 * this.legWidthMul;
     if (a.bottomStyle === 'shorts') {
       thigh.add(box(legW, 0.3, legW, a.bottom, 0, -0.15, 0));
       thigh.add(box(legW * 0.81, 0.16, legW * 0.81, a.skin, 0, -0.37, 0));
