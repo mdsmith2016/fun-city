@@ -360,10 +360,15 @@ export class SkaterRig {
       const tailY = loopY - loopH / 2 - tailH / 2;
       this.torso.add(box(0.038, tailH, 0.028, c, side * 0.1, tailY, 0.12));
     }
+    if (child) {
+      const neckW = Math.min(torsoW * 0.42, 0.15);
+      this.torso.add(box(neckW, 0.11, neckW * 0.85, a.skin, 0, 0.545, 0));
+    }
     this.buildHead();
     this.torso.add(this.head);
     const neckY = 0.52 + 0.17;
-    this.head.position.set(0, child ? neckY * child.bodyY : neckY, 0);
+    const headY = child && a.childHeight !== undefined ? neckY + childHeadLift(a.childHeight) : neckY;
+    this.head.position.set(0, headY, 0);
 
     for (const side of [1, -1] as const) {
       this.buildArm(side, shoulderX);
@@ -372,9 +377,10 @@ export class SkaterRig {
 
     if (child) {
       this.torso.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
+      const headSquash = child.bodyY * 1.06;
       this.head.scale.set(
         child.headWorld / torsoScaleXZ,
-        child.headWorld / child.bodyY,
+        child.headWorld / headSquash,
         child.headWorld / torsoScaleXZ,
       );
     } else if (build !== null) {
