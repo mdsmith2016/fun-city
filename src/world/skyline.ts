@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { SKY_HORIZON, SKY_TOP } from '../core/scene';
 import { StaticBatch } from '../utils/batch';
-import { flatMaterial, jitter, mulberry32 } from '../utils/lowpoly';
+import { jitter, mulberry32 } from '../utils/lowpoly';
 import { tower } from './level';
+import { buildPerthBackdrop } from './skylinePerth';
+import { makePirateShip, makeSelectPirateShip } from './skylinePirate';
+
+export { makeSelectPirateShip };
 
 /**
  * Low-poly Vancouver backdrop. The play area is a block downtown; "north" is -Z, across Burrard Inlet.
@@ -13,6 +17,8 @@ import { tower } from './level';
  *   south-east Science World dome on False Creek
  * Everything is merged into a few meshes, none cast shadows.
  */
+export type SkylineId = 'vancouver' | 'perth';
+
 export interface Backdrop {
   group: THREE.Group;
   /** Call each frame with the camera position so the sky dome never gets clipped or parallaxes. */
@@ -21,7 +27,12 @@ export interface Backdrop {
   setPirateShip(show: boolean): void;
 }
 
-export function buildBackdrop(): Backdrop {
+export function buildBackdrop(skyline: SkylineId = 'vancouver'): Backdrop {
+  if (skyline === 'perth') return buildPerthBackdrop();
+  return buildVancouverBackdrop();
+}
+
+function buildVancouverBackdrop(): Backdrop {
   const group = new THREE.Group();
   const sky = makeSky();
   group.add(sky);
@@ -53,44 +64,17 @@ export function buildBackdrop(): Backdrop {
   };
 }
 
-function shipPart(w: number, h: number, d: number, color: number, x: number, y: number, z: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flatMaterial(color));
-  mesh.position.set(x, y, z);
-  return mesh;
+export function applyPerthAtmosphere(scene: THREE.Scene): void {
+  const horizon = 0xb8e4ff;
+  scene.background = new THREE.Color(horizon);
+  scene.fog = new THREE.Fog(horizon, 380, 4400);
 }
 
-/** Low-poly ship on Burrard Inlet — visible only for Pirate James. */
-function makePirateShip(): THREE.Group {
-  const g = new THREE.Group();
-  g.visible = false;
-  g.position.set(42, -1.15, -188);
-  const wood = 0x5c3a21;
-  const deck = 0x7a5230;
-  const sail = 0xf3efe4;
-  g.add(shipPart(34, 5, 9, wood, 0, 1.2, 0));
-  g.add(shipPart(28, 3, 8, deck, 0, 3.2, 0));
-  g.add(shipPart(1.2, 22, 1.2, 0x4a3828, 0, 14, 0));
-  const sailMesh = shipPart(16, 14, 0.35, sail, 0, 16, 0.5);
-  sailMesh.rotation.y = Math.PI / 2;
-  g.add(sailMesh);
-  g.add(shipPart(4, 3, 10, wood, 0, 5, -5.5));
-  return g;
-}
-
-/** Same ship mesh for the character-select stage (scaled down). */
-export function makeSelectPirateShip(): THREE.Group {
-  const ship = makePirateShip();
-  ship.scale.setScalar(0.08);
-  ship.position.set(-2.2, 2.4, -9.5);
-  ship.rotation.y = 0.35;
-  return ship;
-}
-
-function makeSky(): THREE.Mesh {
+function makeSky(topHex = SKY_TOP, horizonHex = SKY_HORIZON): THREE.Mesh {
   const radius = 4000;
   const geo = new THREE.SphereGeometry(radius, 16, 10);
-  const top = new THREE.Color(SKY_TOP);
-  const horizon = new THREE.Color(SKY_HORIZON);
+  const top = new THREE.Color(topHex);
+  const horizon = new THREE.Color(horizonHex);
   const pos = geo.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
@@ -108,11 +92,11 @@ function makeSky(): THREE.Mesh {
   return mesh;
 }
 
-function makeWater(): THREE.Mesh {
+function makeWater(color = 0x2f7ea8, zCenter = -44 - 1700): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(8000, 3400);
   geo.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x2f7ea8 }));
-  mesh.position.set(0, -1.3, -44 - 1700);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+  mesh.position.set(0, -1.3, zCenter);
   return mesh;
 }
 

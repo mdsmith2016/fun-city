@@ -1,5 +1,6 @@
 import type { Appearance } from '../entities/skaterModel';
 import type { CollectType } from '../game/collectIcons';
+import type { SkylineId } from '../world/skyline';
 
 export type VeeEvent = 'start' | 'rsp' | 'season1';
 
@@ -28,6 +29,7 @@ export interface CollectRules {
 
 export interface GameVariant {
   readonly id: 'funCity' | 'clt' | 'cousins';
+  readonly skyline: SkylineId;
   readonly documentTitle: string;
   readonly titleHtml: string;
   readonly tagline: string;

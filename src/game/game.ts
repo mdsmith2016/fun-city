@@ -9,7 +9,7 @@ import { randomWardrobe, skaterName } from '../entities/roster';
 import { getVariant, type VeeEvent } from '../variants';
 import { Keyboard } from '../input/keyboard';
 import { UI } from '../ui/ui';
-import { buildBackdrop, type Backdrop } from '../world/skyline';
+import { applyPerthAtmosphere, buildBackdrop, type Backdrop } from '../world/skyline';
 import type { World } from '../world/types';
 import { buildWorld } from '../world/world';
 import { drawIcon } from './collectIcons';
@@ -93,11 +93,12 @@ export class Game {
     this.renderer = createRenderer(container);
     this.quality = new AdaptiveResolution(this.renderer);
     this.scene = createScene();
+    if (this.variant.skyline === 'perth') applyPerthAtmosphere(this.scene);
     this.camera = createCamera();
     this.lights = addDefaultLights(this.scene);
 
     this.world = buildWorld();
-    this.backdrop = buildBackdrop();
+    this.backdrop = buildBackdrop(this.variant.skyline);
     this.scene.add(this.world.group, this.backdrop.group, this.collectables.group);
 
     this.select = new CharacterSelect();

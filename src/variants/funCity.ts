@@ -4,6 +4,7 @@ import type { GameVariant } from './types';
 
 export const funCityVariant: GameVariant = {
   id: 'funCity',
+  skyline: 'vancouver',
   documentTitle: 'Fun City',
   titleHtml: 'Fun <em>City</em>',
   tagline: 'A roadmap planning simulator',

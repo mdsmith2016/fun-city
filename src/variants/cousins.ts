@@ -6,5 +6,6 @@ import type { GameVariant } from './types';
 export const cousinsVariant: GameVariant = {
   ...funCityVariant,
   id: 'cousins',
+  skyline: 'perth',
   roster: COUSINS_ROSTER,
 };

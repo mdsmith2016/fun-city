@@ -3,6 +3,7 @@ import type { GameVariant } from './types';
 
 export const cltVariant: GameVariant = {
   id: 'clt',
+  skyline: 'vancouver',
   documentTitle: 'Fun CLTy',
   titleHtml: 'Fun <em>CLTy</em>',
   tagline: 'Quest for the North Star',

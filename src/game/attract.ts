@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GameLoop } from '../core/loop';
 import { createRenderer, handleResize } from '../core/renderer';
 import { addDefaultLights, createCamera, createScene } from '../core/scene';
+import { applyPerthAtmosphere } from '../world/skyline';
 import { Player } from '../entities/player';
 import { skaterName } from '../entities/roster';
 import { getVariant } from '../variants';
@@ -58,11 +59,12 @@ const ORBIT_SPEED = 0.18;
 /** Phones/tablets: no menus, no input. Skaters take turns doing a trick in the RSP block while the camera drifts around. */
 export class AttractMode {
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly variant = getVariant();
   private readonly scene = createScene();
   private readonly camera = createCamera(52);
   private readonly lights = addDefaultLights(this.scene);
   private readonly world = buildWorld();
-  private readonly backdrop = buildBackdrop();
+  private readonly backdrop = buildBackdrop(this.variant.skyline);
   private readonly input = new AttractInput();
   private player: Player;
   private bag: number[] = [];
@@ -78,6 +80,7 @@ export class AttractMode {
   constructor() {
     const container = document.getElementById('app')!;
     this.renderer = createRenderer(container, 1);
+    if (this.variant.skyline === 'perth') applyPerthAtmosphere(this.scene);
     this.scene.add(this.world.group, this.backdrop.group);
     handleResize(container, this.renderer, [this.camera]);
 
