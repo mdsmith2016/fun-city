@@ -14,16 +14,17 @@ const COUSIN_SPECS: {
   gender: 'male' | 'female';
   hairStyle?: HairStyle;
   childHeight: number;
+  build?: number;
   seed: number;
 }[] = [
   { name: 'Max', gender: 'male', childHeight: 0, seed: 0xc0a57101 },
   { name: 'Ari', gender: 'male', childHeight: 1, seed: 0xc0a57102 },
-  { name: 'Delilah', gender: 'female', hairStyle: 'long', childHeight: 0.8, seed: 0xc0a57103 },
-  { name: 'Neve', gender: 'female', hairStyle: 'long', childHeight: 0.5, seed: 0xc0a57104 },
-  { name: 'Zack', gender: 'male', childHeight: 0.6, seed: 0xc0a57105 },
-  { name: 'Toby', gender: 'male', childHeight: 0.5, seed: 0xc0a57106 },
-  { name: 'Hamish', gender: 'male', childHeight: 0.3, seed: 0xc0a57107 },
-  { name: 'Kirby', gender: 'female', childHeight: 0.2, seed: 0xc0a57108 },
+  { name: 'Delilah', gender: 'female', hairStyle: 'long', childHeight: 0.7, build: 0.3, seed: 0xc0a57103 },
+  { name: 'Neve', gender: 'female', hairStyle: 'long', childHeight: 0.4, build: 0.3, seed: 0xc0a57104 },
+  { name: 'Zack', gender: 'male', childHeight: 0.5, build: 0.3, seed: 0xc0a57105 },
+  { name: 'Toby', gender: 'male', childHeight: 0.4, build: 0.7, seed: 0xc0a57106 },
+  { name: 'Hamish', gender: 'male', childHeight: 0.2, build: 0.6, seed: 0xc0a57107 },
+  { name: 'Kirby', gender: 'female', childHeight: 0, seed: 0xc0a57108 },
 ];
 
 function mulberry32(seed: number): () => number {
