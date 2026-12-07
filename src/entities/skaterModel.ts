@@ -233,6 +233,8 @@ function resolveBuild(a: Appearance): number | null {
 /** Top of the default neck cube (`box(…, 0.1, …, 0, 0.55, 0)`). */
 const NECK_TOP_Y = 0.6;
 const HEAD_SKIN_HALF = 0.135;
+/** Child head sit lower on the same neck mesh (~60% of prior visible neck). */
+const CHILD_NECK_VISIBLE = 0.6;
 
 interface Leg {
   thigh: THREE.Group;
@@ -371,7 +373,7 @@ export class SkaterRig {
       const headSquash = child.bodyY * 1.06;
       const headSy = child.headWorld / headSquash;
       this.head.scale.set(child.headWorld / torsoScaleXZ, headSy, child.headWorld / torsoScaleXZ);
-      this.head.position.set(0, NECK_TOP_Y + HEAD_SKIN_HALF * headSy, 0);
+      this.head.position.set(0, NECK_TOP_Y + HEAD_SKIN_HALF * headSy * CHILD_NECK_VISIBLE, 0);
       this.torso.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
     } else {
       this.head.position.set(0, neckY, 0);
