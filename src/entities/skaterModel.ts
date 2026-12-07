@@ -230,6 +230,12 @@ function resolveBuild(a: Appearance): number | null {
   return null;
 }
 
+/** Lift head in torso space so child heads do not sink into the chest (more lift when shorter). */
+function childHeadLift(h: number): number {
+  const t = Math.max(0, Math.min(1, h));
+  return 0.05 + (1 - t) * 0.11;
+}
+
 interface Leg {
   thigh: THREE.Group;
   knee: THREE.Group;

@@ -76,15 +76,6 @@ function randomCousinLook(
     } else if (h.beanie !== undefined) look.beanie = h.beanie;
   }
 
-  if (gender === 'male' && rng() < 0.28) look.stubble = pick(rng, donors).stubble ?? 0x6e6256;
-
-  const withGlasses = donors.filter((d) => d.glasses);
-  if (withGlasses.length && rng() < 0.38) {
-    const g = pick(rng, withGlasses);
-    look.glasses = true;
-    look.glassesColor = g.glassesColor;
-  }
-
   const withScarf = donors.filter((d) => d.scarf);
   if (withScarf.length && rng() < 0.18) {
     look.scarf = pick(rng, withScarf).scarf;
@@ -94,6 +85,12 @@ function randomCousinLook(
 }
 
 /** Cousins cast — fixed names, genders, and childHeight; wardrobe seeded from the Fun City pool. */
-export const COUSINS_ROSTER: Appearance[] = COUSIN_SPECS.map((s) =>
-  randomCousinLook(s.name, s.gender, s.hairStyle, s.childHeight, s.seed),
-);
+export const COUSINS_ROSTER: Appearance[] = COUSIN_SPECS.map((s) => {
+  const look = randomCousinLook(s.name, s.gender, s.hairStyle, s.childHeight, s.seed);
+  if (s.name === 'Delilah') {
+    const g = WARDROBE_POOL.find((d) => d.glasses) ?? WARDROBE_POOL[0];
+    look.glasses = true;
+    look.glassesColor = g.glassesColor;
+  }
+  return look;
+});
