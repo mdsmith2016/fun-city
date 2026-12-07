@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addDefaultLights, createCamera, type Lights } from '../core/scene';
-import { SkaterRig, neutralPose } from '../entities/skaterModel';
+import { appearanceIdleScale, SkaterRig, neutralPose } from '../entities/skaterModel';
 import { getVariant } from '../variants';
 
 const ROSTER = getVariant().roster;
@@ -99,7 +99,8 @@ export class CharacterSelect {
       rig.root.rotation.y = base + (selected ? sway : lookIn);
 
       const pose = neutralPose();
-      pose.crouch = selected ? 0.3 + 0.08 * Math.sin(this.time * 3) : 0.2;
+      const bob = 0.08 * appearanceIdleScale(rig.appearance);
+      pose.crouch = selected ? 0.3 + bob * Math.sin(this.time * 3) : 0.2;
       pose.armSpread = selected ? 0.35 + 0.1 * Math.sin(this.time * 2.2) : 0.2;
       if (rig.appearance.blind) {
         pose.armReach = 0.88;

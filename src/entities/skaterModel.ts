@@ -230,6 +230,19 @@ function resolveBuild(a: Appearance): number | null {
   return null;
 }
 
+/** Scale select idle bob (and similar) for childHeight caricature height. */
+export function appearanceIdleScale(a: Appearance): number {
+  if (a.childHeight === undefined) return 1;
+  return childProportions(a.childHeight).bodyY;
+}
+
+/** Main torso cloth top (center 0.26 + half-height 0.26). */
+const TORSO_CLOTH_TOP = 0.52;
+const NECK_CUBE_CENTER_Y = 0.55;
+const NECK_CUBE_HALF = 0.05;
+const NECK_CUBE_TOP = NECK_CUBE_CENTER_Y + NECK_CUBE_HALF;
+const HEAD_SKIN_HALF = 0.135;
+
 interface Leg {
   thigh: THREE.Group;
   knee: THREE.Group;
@@ -310,7 +323,7 @@ export class SkaterRig {
     const neckStack = new THREE.Group();
     this.torso.add(neckStack);
     this.torso.add(this.cloth(torsoW, 0.52, 0.25, 0, 0.26, 0));
-    neckStack.add(box(0.1, 0.1, 0.1, a.skin, 0, 0.55, 0));
+    neckStack.add(box(0.1, 0.1, 0.1, a.skin, 0, NECK_CUBE_CENTER_Y, 0));
     if (a.topStyle === 'hoodie') {
       this.torso.add(this.cloth(0.28, 0.16, 0.14, 0, 0.54, -0.12));
       if (!a.hoodieFront) this.torso.add(this.cloth(0.3, 0.12, 0.03, 0, 0.14, 0.135));
@@ -365,12 +378,15 @@ export class SkaterRig {
     }
 
     const neckY = 0.52 + 0.17;
-    this.head.position.set(0, neckY, 0);
     if (child) {
-      // Torso shortens on Y, but neck + head keep adult neck-to-head proportions.
+      const headS = child.headWorld / torsoScaleXZ;
       neckStack.scale.y = 1 / child.bodyY;
-      this.head.scale.setScalar(child.headWorld / torsoScaleXZ);
+      neckStack.position.y = TORSO_CLOTH_TOP * child.bodyY - (NECK_CUBE_CENTER_Y - NECK_CUBE_HALF);
+      this.head.scale.setScalar(headS);
+      this.head.position.set(0, NECK_CUBE_TOP + HEAD_SKIN_HALF * headS, 0);
       this.torso.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
+    } else {
+      this.head.position.set(0, neckY, 0);
     }
 
     if (!child) {
@@ -652,8 +668,10 @@ export class SkaterRig {
     this.rider.position.y = DECK_Y + 0.015 + p.lift;
     this.rider.rotation.y = -Math.PI / 2;
 
-    const hipY = 0.9 - 0.32 * p.crouch;
-    const reach = Math.min(1, (hipY - ANKLE) / (this.thighLen + this.shinLen));
+    const legLen = this.thighLen + this.shinLen;
+    const adultLeg = THIGH + SHIN;
+    const hipY = ANKLE + (0.9 - ANKLE - 0.32 * p.crouch) * (legLen / adultLeg);
+    const reach = Math.min(1, (hipY - ANKLE) / legLen);
     const bend = Math.acos(reach);
 
     this.hips.position.y = hipY;

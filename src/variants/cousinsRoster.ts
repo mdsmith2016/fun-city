@@ -46,6 +46,7 @@ function randomCousinLook(
   gender: 'male' | 'female',
   hairStyle: HairStyle | undefined,
   childHeight: number,
+  build: number | undefined,
   seed: number,
 ): Appearance {
   const rng = mulberry32(seed);
@@ -57,6 +58,7 @@ function randomCousinLook(
     name,
     gender,
     childHeight,
+    ...(build !== undefined ? { build } : {}),
     skin: pick(rng, donors).skin,
     hair: pick(rng, donors).hair,
     hairStyle: hairStyle ?? pick(rng, gender === 'male' ? MALE_HAIR : FEMALE_HAIR),
@@ -87,7 +89,7 @@ function randomCousinLook(
 
 /** Cousins cast — fixed names, genders, and childHeight; wardrobe seeded from the Fun City pool. */
 export const COUSINS_ROSTER: Appearance[] = COUSIN_SPECS.map((s) => {
-  const look = randomCousinLook(s.name, s.gender, s.hairStyle, s.childHeight, s.seed);
+  const look = randomCousinLook(s.name, s.gender, s.hairStyle, s.childHeight, s.build, s.seed);
   if (s.name === 'Delilah') {
     const g = WARDROBE_POOL.find((d) => d.glasses) ?? WARDROBE_POOL[0];
     look.glasses = true;
