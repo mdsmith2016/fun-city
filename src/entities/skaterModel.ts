@@ -230,12 +230,6 @@ function resolveBuild(a: Appearance): number | null {
   return null;
 }
 
-/** Top of the default neck cube (`box(…, 0.1, …, 0, 0.55, 0)`). */
-const NECK_TOP_Y = 0.6;
-const HEAD_SKIN_HALF = 0.135;
-/** Child head sit lower on the same neck mesh (~60% of prior visible neck). */
-const CHILD_NECK_VISIBLE = 0.6;
-
 interface Leg {
   thigh: THREE.Group;
   knee: THREE.Group;
@@ -313,8 +307,10 @@ export class SkaterRig {
     }
 
     this.rider.add(this.torso);
+    const neckStack = new THREE.Group();
+    this.torso.add(neckStack);
     this.torso.add(this.cloth(torsoW, 0.52, 0.25, 0, 0.26, 0));
-    this.torso.add(box(0.1, 0.1, 0.1, a.skin, 0, 0.55, 0));
+    neckStack.add(box(0.1, 0.1, 0.1, a.skin, 0, 0.55, 0));
     if (a.topStyle === 'hoodie') {
       this.torso.add(this.cloth(0.28, 0.16, 0.14, 0, 0.54, -0.12));
       if (!a.hoodieFront) this.torso.add(this.cloth(0.3, 0.12, 0.03, 0, 0.14, 0.135));
@@ -361,7 +357,7 @@ export class SkaterRig {
       this.torso.add(box(0.038, tailH, 0.028, c, side * 0.1, tailY, 0.12));
     }
     this.buildHead();
-    this.torso.add(this.head);
+    neckStack.add(this.head);
 
     for (const side of [1, -1] as const) {
       this.buildArm(side, shoulderX);
@@ -369,14 +365,12 @@ export class SkaterRig {
     }
 
     const neckY = 0.52 + 0.17;
+    this.head.position.set(0, neckY, 0);
     if (child) {
-      const headSquash = child.bodyY * 1.06;
-      const headSy = child.headWorld / headSquash;
-      this.head.scale.set(child.headWorld / torsoScaleXZ, headSy, child.headWorld / torsoScaleXZ);
-      this.head.position.set(0, NECK_TOP_Y + HEAD_SKIN_HALF * headSy * CHILD_NECK_VISIBLE, 0);
+      // Torso shortens on Y, but neck + head keep adult neck-to-head proportions.
+      neckStack.scale.y = 1 / child.bodyY;
+      this.head.scale.setScalar(child.headWorld / torsoScaleXZ);
       this.torso.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
-    } else {
-      this.head.position.set(0, neckY, 0);
     }
 
     if (!child) {
