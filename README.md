@@ -16,7 +16,7 @@ npm run preview    # serve dist/
 npm run typecheck  # tsc only
 ```
 
-`dist/` is a plain static site with relative asset paths. **Fun City** at the site root; **Fun CLTy** at `dist/CLT/`; **Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/`, `…/fun-city/cousins/`). Locally, dev serves `/`, `/CLT/`, and `/cousins/`. Variant packs live in `src/variants/`; pathname selects the pack (`/CLT`, `/cousins`, else Fun City). Serve over http, not `file://`.
+`dist/` is a plain static site with relative asset paths. **Fun City** at the site root; **Fun CLTy** at `dist/CLT/`; **Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/`, `…/fun-city/cousins/`). Locally, dev serves `/`, `/CLT/`, and `/cousins/`. Variant packs live in `src/variants/`; pathname selects the pack (`/CLT`, `/cousins`, else Fun City). Each pack sets `skyline` (`vancouver` for Fun City and CLT, `perth` for Cousins). Serve over http, not `file://`.
 
 ## Controls
 
@@ -88,7 +88,8 @@ src/
     level.ts             the one block layout (ground, plaza, rails/ledges/walls/benches, trees, lamps, perimeter) + grey/colour options
     world.ts             assembles the two levels in a line, unlocking/reset, bounds/colliders
     gate.ts              construction barriers, canvas-texture signs, fading roads
-    skyline.ts           sky, water, mountains, Canada Place, Lions Gate Bridge, Harbour Centre, Science World
+    skyline.ts           Vancouver backdrop + buildBackdrop(skyline); skylinePerth.ts for Cousins
+    skylinePerth.ts      Perth Swan River collage (Bell Tower, boatshed, Matagarup, Elizabeth Quay)
     types.ts             Obstacle / World types
   ui/
     ui.ts, style.css     HTML/CSS overlays: title, select, pause, HUD
