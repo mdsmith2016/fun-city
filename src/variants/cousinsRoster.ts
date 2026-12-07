@@ -9,6 +9,23 @@ const WARDROBE_POOL = ROSTER.filter(
 const MALE_HAIR: HairStyle[] = ['short', 'short', 'buzz'];
 const FEMALE_HAIR: HairStyle[] = ['long', 'bob', 'ponytail', 'short'];
 
+const COUSIN_SPECS: {
+  name: string;
+  gender: 'male' | 'female';
+  hairStyle?: HairStyle;
+  childHeight: number;
+  seed: number;
+}[] = [
+  { name: 'Max', gender: 'male', childHeight: 0, seed: 0xc0a57101 },
+  { name: 'Ari', gender: 'male', childHeight: 1, seed: 0xc0a57102 },
+  { name: 'Delilah', gender: 'female', hairStyle: 'long', childHeight: 0.8, seed: 0xc0a57103 },
+  { name: 'Neve', gender: 'female', hairStyle: 'long', childHeight: 0.5, seed: 0xc0a57104 },
+  { name: 'Zack', gender: 'male', childHeight: 0.6, seed: 0xc0a57105 },
+  { name: 'Toby', gender: 'male', childHeight: 0.5, seed: 0xc0a57106 },
+  { name: 'Hamish', gender: 'male', childHeight: 0.3, seed: 0xc0a57107 },
+  { name: 'Kirby', gender: 'female', childHeight: 0.2, seed: 0xc0a57108 },
+];
+
 function mulberry32(seed: number): () => number {
   return () => {
     seed |= 0;
@@ -27,6 +44,7 @@ function randomCousinLook(
   name: string,
   gender: 'male' | 'female',
   hairStyle: HairStyle | undefined,
+  childHeight: number,
   seed: number,
 ): Appearance {
   const rng = mulberry32(seed);
@@ -37,6 +55,7 @@ function randomCousinLook(
   const look: Appearance = {
     name,
     gender,
+    childHeight,
     skin: pick(rng, donors).skin,
     hair: pick(rng, donors).hair,
     hairStyle: hairStyle ?? pick(rng, gender === 'male' ? MALE_HAIR : FEMALE_HAIR),
@@ -74,14 +93,7 @@ function randomCousinLook(
   return look;
 }
 
-/** Cousins cast — fixed names and genders; everything else seeded from the Fun City wardrobe pool. */
-export const COUSINS_ROSTER: Appearance[] = [
-  randomCousinLook('Max', 'male', undefined, 0xc0a57101),
-  randomCousinLook('Ari', 'male', undefined, 0xc0a57102),
-  randomCousinLook('Delilah', 'female', 'long', 0xc0a57103),
-  randomCousinLook('Neve', 'female', 'long', 0xc0a57104),
-  randomCousinLook('Zack', 'male', undefined, 0xc0a57105),
-  randomCousinLook('Toby', 'male', undefined, 0xc0a57106),
-  randomCousinLook('Hamish', 'male', undefined, 0xc0a57107),
-  randomCousinLook('Kirby', 'female', undefined, 0xc0a57108),
-];
+/** Cousins cast — fixed names, genders, and childHeight; wardrobe seeded from the Fun City pool. */
+export const COUSINS_ROSTER: Appearance[] = COUSIN_SPECS.map((s) =>
+  randomCousinLook(s.name, s.gender, s.hairStyle, s.childHeight, s.seed),
+);

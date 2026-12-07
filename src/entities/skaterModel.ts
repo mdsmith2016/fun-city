@@ -55,6 +55,11 @@ export interface Appearance {
   blind?: boolean;
   shoes: number;
   board: number;
+  /**
+   * Cousins caricature height (0 smallest … 1 teen, still under adult). When set, body scales on X/Z/Y
+   * and leg bones match IK; head stays nearer adult size. Omitted = adult proportions (Fun City / CLT).
+   */
+  childHeight?: number;
 }
 
 /** Everything the controller can ask the rig to do. All angles in radians. */
@@ -186,12 +191,30 @@ function checkBox(w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE.M
   return mesh;
 }
 
-const THIGH = 0.45;
-const SHIN = 0.45;
+const THIGH: number = 0.45;
+const SHIN: number = 0.45;
 const ANKLE = 0.11;
 const DECK_Y = 0.11;
 /** Ankle height above the deck top when the shoe sole rests on the ground (ground is 0.125 below the deck top). */
 const DECK_TOP_TO_GROUND_ANKLE = ANKLE - 0.125;
+
+/** Body / leg multipliers from childHeight (0–1); kept mild so 0 and 1 are not extreme. */
+function childProportions(h: number): {
+  bodyXZ: number;
+  bodyY: number;
+  headWorld: number;
+  legLen: number;
+  legSpread: number;
+} {
+  const t = Math.max(0, Math.min(1, h));
+  return {
+    bodyXZ: 0.82 + t * 0.12,
+    bodyY: 0.76 + t * 0.16,
+    headWorld: 0.92 + t * 0.06,
+    legLen: 0.78 + t * 0.14,
+    legSpread: 0.88 + t * 0.1,
+  };
+}
 
 interface Leg {
   thigh: THREE.Group;
@@ -226,12 +249,20 @@ export class SkaterRig {
   /** On-foot skater: no board, stands upright and faces forward. */
   private readonly walker: boolean;
   private mouth: THREE.Mesh | null = null;
+  private readonly thighLen: number;
+  private readonly shinLen: number;
+  private readonly legSpread: number;
 
   constructor(readonly appearance: Appearance) {
     const a = appearance;
     this.walker = !!a.walks;
     const female = a.gender === 'female';
-    const torsoW = female ? 0.38 : 0.44;
+    const child = a.childHeight !== undefined ? childProportions(a.childHeight) : null;
+    this.thighLen = child ? THIGH * child.legLen : THIGH;
+    this.shinLen = child ? SHIN * child.legLen : SHIN;
+    this.legSpread = child ? 0.17 * child.legSpread : 0.17;
+    let torsoW = female ? 0.38 : 0.44;
+    if (child) torsoW *= child.bodyXZ;
     const shoulderX = torsoW / 2 + 0.06;
 
     this.root.add(this.lean);
@@ -242,13 +273,16 @@ export class SkaterRig {
     }
 
     this.rider.rotation.order = 'YXZ';
-    if (female) this.rider.scale.setScalar(0.95);
+    if (female && a.childHeight === undefined) this.rider.scale.setScalar(0.95);
 
-    this.hips = box(torsoW - 0.04, 0.2, 0.24, a.bottomStyle === 'skirt' ? a.top : a.bottom);
+    const hipH = child ? 0.2 * child.bodyY : 0.2;
+    const hipD = child ? 0.24 * child.bodyXZ : 0.24;
+    this.hips = box(torsoW - 0.04, hipH, hipD, a.bottomStyle === 'skirt' ? a.top : a.bottom);
     this.rider.add(this.hips);
     if (a.bottomStyle === 'skirt') {
       this.skirt = new THREE.Mesh(SKIRT, flatMaterial(a.bottom));
       this.skirt.castShadow = true;
+      if (child) this.skirt.scale.set(child.bodyXZ, child.bodyY, child.bodyXZ);
       this.rider.add(this.skirt);
     }
 
@@ -302,11 +336,17 @@ export class SkaterRig {
     }
     this.buildHead();
     this.torso.add(this.head);
-    this.head.position.set(0, 0.52 + 0.17, 0);
+    const neckY = 0.52 + 0.17;
+    this.head.position.set(0, child ? neckY * child.bodyY : neckY, 0);
 
     for (const side of [1, -1] as const) {
       this.buildArm(side, shoulderX);
       this.buildLeg(side);
+    }
+
+    if (child) {
+      this.torso.scale.set(child.bodyXZ, child.bodyY, child.bodyXZ);
+      this.head.scale.set(child.headWorld / child.bodyXZ, child.headWorld / child.bodyY, child.headWorld / child.bodyXZ);
     }
   }
 
@@ -501,27 +541,30 @@ export class SkaterRig {
   private buildLeg(side: 1 | -1): void {
     const a = this.appearance;
     const thigh = new THREE.Group();
-    thigh.position.set(side * 0.17, 0, 0);
+    thigh.position.set(side * this.legSpread, 0, 0);
     thigh.rotation.order = 'ZXY';
     const knee = new THREE.Group();
-    knee.position.y = -THIGH;
+    knee.position.y = -this.thighLen;
     const foot = new THREE.Group();
-    foot.position.y = -SHIN;
+    foot.position.y = -this.shinLen;
     thigh.add(knee);
     knee.add(foot);
 
     const longPants = a.bottomStyle === 'jeans' || a.bottomStyle === 'flares';
     const flare = a.bottomStyle === 'flares';
+    const child = a.childHeight !== undefined ? childProportions(a.childHeight) : null;
+    const legW = child ? 0.16 * child.bodyXZ : 0.16;
+    const shinW = child ? 0.135 * child.bodyXZ : 0.135;
     if (a.bottomStyle === 'shorts') {
-      thigh.add(box(0.16, 0.3, 0.16, a.bottom, 0, -0.15, 0));
-      thigh.add(box(0.13, 0.16, 0.13, a.skin, 0, -0.37, 0));
+      thigh.add(box(legW, 0.3, legW, a.bottom, 0, -0.15, 0));
+      thigh.add(box(legW * 0.81, 0.16, legW * 0.81, a.skin, 0, -0.37, 0));
     } else {
-      thigh.add(box(0.16, THIGH, 0.16, longPants ? a.bottom : a.skin, 0, -THIGH / 2, 0));
+      thigh.add(box(legW, this.thighLen, legW, longPants ? a.bottom : a.skin, 0, -this.thighLen / 2, 0));
     }
-    knee.add(box(0.135, SHIN, 0.135, longPants ? a.bottom : a.skin, 0, -SHIN / 2, 0));
+    knee.add(box(shinW, this.shinLen, shinW, longPants ? a.bottom : a.skin, 0, -this.shinLen / 2, 0));
     if (flare) {
-      knee.add(box(0.2, 0.14, 0.22, a.bottom, 0, -SHIN + 0.1, 0.02));
-      knee.add(box(0.14, 0.16, 0.07, a.bottom, 0, -SHIN + 0.08, -0.1));
+      knee.add(box(0.2 * (legW / 0.16), 0.14, 0.22 * (legW / 0.16), a.bottom, 0, -this.shinLen + 0.1, 0.02));
+      knee.add(box(0.14 * (legW / 0.16), 0.16, 0.07, a.bottom, 0, -this.shinLen + 0.08, -0.1));
     }
     foot.add(box(0.15, 0.07, 0.3, a.shoes, 0, -0.045, 0.06));
     foot.add(box(0.155, 0.03, 0.31, 0xf1efe8, 0, -0.095, 0.06));
@@ -544,7 +587,7 @@ export class SkaterRig {
       -pivot * Math.sin(p.boardPitch),
     );
 
-    const len = THIGH + SHIN;
+    const len = this.thighLen + this.shinLen;
     const stride = 0.5 * p.walkAmt * Math.abs(Math.sin(p.walk));
     const hipY = ANKLE + len * (1 - 0.35 * p.crouch) * Math.cos(stride);
     const bend = Math.acos(Math.min(1, (hipY - ANKLE) / len));
@@ -581,7 +624,7 @@ export class SkaterRig {
     this.rider.rotation.y = -Math.PI / 2;
 
     const hipY = 0.9 - 0.32 * p.crouch;
-    const reach = Math.min(1, (hipY - ANKLE) / (THIGH + SHIN));
+    const reach = Math.min(1, (hipY - ANKLE) / (this.thighLen + this.shinLen));
     const bend = Math.acos(reach);
 
     this.hips.position.y = hipY;
@@ -590,7 +633,7 @@ export class SkaterRig {
     if (this.skirt) this.skirt.position.y = hipY - 0.08;
 
     // Foot brake: back leg straightens and swings out until the shoe touches the ground.
-    const brakeAngle = Math.acos(Math.min(1, (hipY + DECK_TOP_TO_GROUND_ANKLE) / (THIGH + SHIN)));
+    const brakeAngle = Math.acos(Math.min(1, (hipY + DECK_TOP_TO_GROUND_ANKLE) / (this.thighLen + this.shinLen)));
 
     for (const leg of this.legs) {
       leg.thigh.position.y = hipY;
