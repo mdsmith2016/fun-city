@@ -1,19 +1,21 @@
 import { defineConfig, type Plugin } from 'vite';
 
-const CLT_ENTRY = /^\/(CLT|clt)\/?$/;
+/** SPA entry rewrites so dev/preview match GitHub Pages subpaths. */
+const VARIANT_SPA: { entry: RegExp; previewIndex: string }[] = [
+  { entry: /^\/(CLT|clt)\/?$/, previewIndex: '/CLT/index.html' },
+  { entry: /^\/cousins\/?$/, previewIndex: '/cousins/index.html' },
+];
 
-/** Dev/preview: same SPA at `/CLT/` (and `/clt/` locally) so variant detection matches GitHub Pages. */
-function cltPath(): Plugin {
+function variantSpaPaths(): Plugin {
   return {
-    name: 'clt-path',
+    name: 'variant-spa-paths',
     configureServer(server) {
-      // After Vite's own middleware so /@vite and /src still resolve normally.
       return () => {
         server.middlewares.use((req, _res, next) => {
           const r = req as { url?: string; method?: string };
           if (r.method && r.method !== 'GET' && r.method !== 'HEAD') return next();
           const url = r.url?.split('?')[0] ?? '';
-          if (CLT_ENTRY.test(url)) r.url = '/index.html';
+          if (VARIANT_SPA.some(({ entry }) => entry.test(url))) r.url = '/index.html';
           next();
         });
       };
@@ -24,7 +26,12 @@ function cltPath(): Plugin {
           const r = req as { url?: string; method?: string };
           if (r.method && r.method !== 'GET' && r.method !== 'HEAD') return next();
           const url = r.url?.split('?')[0] ?? '';
-          if (CLT_ENTRY.test(url)) r.url = '/CLT/index.html';
+          for (const { entry, previewIndex } of VARIANT_SPA) {
+            if (entry.test(url)) {
+              r.url = previewIndex;
+              break;
+            }
+          }
           next();
         });
       };
@@ -35,7 +42,7 @@ function cltPath(): Plugin {
 export default defineConfig(({ command }) => ({
   // Dev: absolute `/src` imports from any path; production: relative assets for GitHub Pages subpaths.
   base: command === 'build' ? './' : '/',
-  plugins: [cltPath()],
+  plugins: [variantSpaPaths()],
   build: {
     chunkSizeWarningLimit: 800,
   },

@@ -11,12 +11,12 @@ Requires Node 20.19+ (developed on Node 25).
 ```sh
 npm install
 npm run dev        # dev server at http://localhost:5173
-npm run build      # typecheck + dist/ (Fun City) and dist/CLT/ (Fun CLTy)
+npm run build      # typecheck + dist/ (Fun City), dist/CLT/, dist/cousins/
 npm run preview    # serve dist/
 npm run typecheck  # tsc only
 ```
 
-`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/` (GitHub Pages: `…/fun-city/` and `…/fun-city/CLT/`). Locally, dev serves both at `/` and `/CLT/`. Variant packs live in `src/variants/`; pathname containing `/CLT` selects CLT. Serve over http, not `file://`.
+`dist/` is a plain static site with relative asset paths. **Fun City** at the site root; **Fun CLTy** at `dist/CLT/`; **Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/`, `…/fun-city/cousins/`). Locally, dev serves `/`, `/CLT/`, and `/cousins/`. Variant packs live in `src/variants/`; pathname selects the pack (`/CLT`, `/cousins`, else Fun City). Serve over http, not `file://`.
 
 ## Controls
 
@@ -48,7 +48,7 @@ Two blocks share one layout (`level.ts`) and sit in a line toward the water. **P
 
 **Fun City:** each block holds 12 collectables (4 Jira, 4 clocks, 4 Miro). Collect all 12 to advance. **Fun CLTy:** 10 North Star icons spawn; collecting **9 of 10** advances the phase (the tenth is the joke — you never need it). Placement rules are the same otherwise (~two thirds at grind height).
 
-Completing a phase starts the next (RSP, then **Season: 1**, 2, 3…). Seasons re-randomise collectables and re-dress the skater. Vee copy lives in `src/variants/funCity.ts` and `src/variants/clt.ts`.
+Completing a phase starts the next (RSP, then **Season: 1**, 2, 3…). Seasons re-randomise collectables and re-dress the skater. Vee copy lives in `src/variants/funCity.ts`, `clt.ts`, and `cousins.ts` (cousins currently mirrors Fun City).
 
 Debug: `U` completes the current block as if everything were collected. Nothing is saved; each run starts at MVP. The collectable icons are drawn in `src/game/collectIcons.ts` (swap a draw function for `drawImage` to use real art).
 
@@ -74,7 +74,8 @@ src/
   variants/
     funCity.ts           Fun City title, roster ref, collect rules, Vee copy
     clt.ts               Fun CLTy variant pack
-    index.ts             detect `/CLT` path, export active variant
+    cousins.ts           Cousins variant pack (scaffold from Fun City)
+    index.ts             detect path, export active variant
     select.ts            character-select stage (3D line-up of the roster)
     followCamera.ts      third-person chase camera
     tricks.ts            five air tricks + grind/slide classification and names

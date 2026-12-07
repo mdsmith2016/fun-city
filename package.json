@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --outDir dist/CLT",
+    "build": "tsc --noEmit && vite build && vite build --outDir dist/CLT && vite build --outDir dist/cousins",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
