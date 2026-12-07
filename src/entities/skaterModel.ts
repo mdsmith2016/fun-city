@@ -230,11 +230,9 @@ function resolveBuild(a: Appearance): number | null {
   return null;
 }
 
-/** Lift head in torso space so child heads do not sink into the chest (more lift when shorter). */
-function childHeadLift(h: number): number {
-  const t = Math.max(0, Math.min(1, h));
-  return 0.05 + (1 - t) * 0.11;
-}
+/** Top of the default neck cube (`box(…, 0.1, …, 0, 0.55, 0)`). */
+const NECK_TOP_Y = 0.6;
+const HEAD_SKIN_HALF = 0.135;
 
 interface Leg {
   thigh: THREE.Group;
@@ -360,31 +358,29 @@ export class SkaterRig {
       const tailY = loopY - loopH / 2 - tailH / 2;
       this.torso.add(box(0.038, tailH, 0.028, c, side * 0.1, tailY, 0.12));
     }
-    if (child) {
-      const neckW = Math.min(torsoW * 0.42, 0.15);
-      this.torso.add(box(neckW, 0.11, neckW * 0.85, a.skin, 0, 0.545, 0));
-    }
     this.buildHead();
     this.torso.add(this.head);
-    const neckY = 0.52 + 0.17;
-    const headY = child && a.childHeight !== undefined ? neckY + childHeadLift(a.childHeight) : neckY;
-    this.head.position.set(0, headY, 0);
 
     for (const side of [1, -1] as const) {
       this.buildArm(side, shoulderX);
       this.buildLeg(side);
     }
 
+    const neckY = 0.52 + 0.17;
     if (child) {
-      this.torso.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
       const headSquash = child.bodyY * 1.06;
-      this.head.scale.set(
-        child.headWorld / torsoScaleXZ,
-        child.headWorld / headSquash,
-        child.headWorld / torsoScaleXZ,
-      );
-    } else if (build !== null) {
-      this.torso.scale.set(buildXZ, 1, buildXZ);
+      const headSy = child.headWorld / headSquash;
+      this.head.scale.set(child.headWorld / torsoScaleXZ, headSy, child.headWorld / torsoScaleXZ);
+      this.head.position.set(0, NECK_TOP_Y + HEAD_SKIN_HALF * headSy, 0);
+      this.torso.scale.set(torsoScaleXZ, child.bodyY, torsoScaleXZ);
+    } else {
+      this.head.position.set(0, neckY, 0);
+    }
+
+    if (!child) {
+      if (build !== null) {
+        this.torso.scale.set(buildXZ, 1, buildXZ);
+      }
     }
   }
 
