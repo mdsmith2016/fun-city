@@ -9,7 +9,8 @@ import { randomWardrobe, skaterName } from '../entities/roster';
 import { getVariant, type VeeEvent } from '../variants';
 import { Keyboard } from '../input/keyboard';
 import { UI } from '../ui/ui';
-import { buildBackdrop, type Backdrop } from '../world/skyline';
+import { buildVariantBackdrop } from '../world/backdrop';
+import type { Backdrop } from '../world/skyline';
 import type { World } from '../world/types';
 import { buildWorld } from '../world/world';
 import { drawIcon } from './collectIcons';
@@ -97,7 +98,7 @@ export class Game {
     this.lights = addDefaultLights(this.scene);
 
     this.world = buildWorld();
-    this.backdrop = buildBackdrop();
+    this.backdrop = buildVariantBackdrop(this.scene);
     this.scene.add(this.world.group, this.backdrop.group, this.collectables.group);
 
     this.select = new CharacterSelect();
@@ -369,7 +370,9 @@ export class Game {
     const a = Math.sin(this.time * 0.12) * 0.55;
     const z = this.world.spawn.z - 8;
     this.camera.position.set(-34, 3.4, z);
-    this.camera.lookAt(-34 + Math.sin(a) * 100, 24, z - Math.cos(a) * 100);
+    // Perth aims lower: at Vancouver's height the Bell Tower sits behind the title lettering.
+    const aimY = this.variant.backdrop === 'perth' ? 6 : 24;
+    this.camera.lookAt(-34 + Math.sin(a) * 100, aimY, z - Math.cos(a) * 100);
     this.camera.fov = 62;
     this.camera.updateProjectionMatrix();
     this.lights.follow(-34, 0, z - 4);

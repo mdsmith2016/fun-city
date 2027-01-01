@@ -16,7 +16,7 @@ npm run preview    # serve dist/
 npm run typecheck  # tsc only
 ```
 
-`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/`; **Fun Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/` and `…/fun-city/cousins/`). Locally, dev and preview serve all three at `/`, `/CLT/` and `/cousins/`. Variant packs live in `src/variants/`; a `CLT` or `cousins` segment in the pathname (any case) selects that variant, and the folder names are listed once in `src/variants/paths.ts`. Serve over http, not `file://`.
+`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/`; **Fun Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/` and `…/fun-city/cousins/`). Locally, dev and preview serve all three at `/`, `/CLT/` and `/cousins/`. Variant packs live in `src/variants/`; a `CLT` or `cousins` segment in the pathname (any case) selects that variant, and the folder names are listed once in `src/variants/paths.ts`. Each variant also names its `backdrop`, the view across the water: Vancouver (Fun City, Fun CLTy) or Perth (Fun Cousins). Serve over http, not `file://`.
 
 ## Controls
 
@@ -96,7 +96,9 @@ src/
     level.ts             the one block layout (ground, plaza, rails/ledges/walls/benches, trees, lamps, perimeter) + grey/colour options
     world.ts             assembles the two levels in a line, unlocking/reset, bounds/colliders
     gate.ts              construction barriers, canvas-texture signs, fading roads
-    skyline.ts           sky, water, mountains, Canada Place, Lions Gate Bridge, Harbour Centre, Science World
+    backdrop.ts          builds the active variant's backdrop (Vancouver or Perth)
+    skyline.ts           Vancouver: sky, water, mountains, Canada Place, Lions Gate Bridge, Harbour Centre, Science World
+    perth.ts             Perth: Swan River, beach, Bell Tower, Crawley boatshed, Elizabeth Quay rings, Matagarup Bridge
     types.ts             Obstacle / World types
   ui/
     ui.ts, style.css     HTML/CSS overlays: title, select, pause, HUD
