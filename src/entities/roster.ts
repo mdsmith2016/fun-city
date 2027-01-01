@@ -1,4 +1,5 @@
 import type { Appearance } from './skaterModel';
+import { randomCollar } from './dogSuit';
 
 /**
  * The skaters. Per entry: name, gender (body shape), skin/hair colours, hairStyle, top + topStyle (+ optional
@@ -299,6 +300,7 @@ export function randomWardrobe(base: Appearance, pool: readonly Appearance[] = R
     bottom: pick((a) => a.bottom),
     bottomStyle: pick((a) => a.bottomStyle),
     shoes: pick((a) => a.shoes),
+    dogSuit: base.dogSuit && { collar: randomCollar(base.dogSuit.collar) },
   };
 }
 

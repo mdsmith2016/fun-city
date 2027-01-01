@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getHoodieFrontMaterial, HOODIE_FRONT_PLANE, type HoodieFrontArt } from './hoodieFront';
 import { getLongsleeveLogoMaterial, LONGSLEEVE_LOGO_PLANE, type LongsleeveLogo } from './topLogo';
+import { wearDogSuit } from './dogSuit';
 import { flatMaterial } from '../utils/lowpoly';
 import { lerp } from '../utils/math';
 
@@ -58,6 +59,8 @@ export interface Appearance {
   swearMouth?: boolean;
   /** X eyes and arms-out-front riding stance (Blind Eli). */
   blind?: boolean;
+  /** Children only: a furry dog suit worn instead of clothes, hair and shoes. */
+  dogSuit?: { collar: number };
   shoes: number;
   board: number;
 }
@@ -99,7 +102,7 @@ const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 const WHEEL = new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8);
 const SKIRT = new THREE.CylinderGeometry(0.2, 0.3, 0.24, 8);
 /** Geometries reused across every rig instance; never dispose these per-rig. */
-const SHARED_GEOS = new Set([UNIT_BOX, WHEEL, SKIRT]);
+const SHARED_GEOS = new Set<THREE.BufferGeometry>([UNIT_BOX, WHEEL, SKIRT]);
 
 function box(w: number, h: number, d: number, color: number, x = 0, y = 0, z = 0, cast = true): THREE.Mesh {
   const mesh = new THREE.Mesh(UNIT_BOX, flatMaterial(color));
@@ -375,6 +378,32 @@ export class SkaterRig {
       this.buildArm(side, shoulderX);
       this.buildLeg(side);
     }
+
+    if (a.dogSuit) {
+      // Stripping the finished rig means nothing from the wardrobe can show through the suit.
+      this.undress();
+      this.addFace();
+      const { hips, neck, head, arms, legs } = this;
+      wearDogSuit({ hips, trunk, neck, head, arms, legs }, a.dogSuit.collar);
+    }
+  }
+
+  /** Remove every mesh on the rider except the hips, which the pose code moves. */
+  private undress(): void {
+    const worn: THREE.Mesh[] = [];
+    this.rider.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj !== this.hips) worn.push(obj);
+    });
+    for (const mesh of worn) {
+      mesh.removeFromParent();
+      if (!SHARED_GEOS.has(mesh.geometry)) mesh.geometry.dispose();
+    }
+  }
+
+  private addFace(): void {
+    this.head.add(box(0.24, HEAD_H, 0.26, this.appearance.skin));
+    if (this.appearance.blind) this.addBlindEyes();
+    else for (const x of [-0.06, 0.06]) this.head.add(box(0.035, 0.04, 0.02, 0x1f1f24, x, 0.02, 0.131, false));
   }
 
   /** A piece of the top: plain colour, or the check pattern when the skater wears one. */
@@ -404,9 +433,7 @@ export class SkaterRig {
 
   private buildHead(): void {
     const a = this.appearance;
-    this.head.add(box(0.24, HEAD_H, 0.26, a.skin));
-    if (a.blind) this.addBlindEyes();
-    else for (const x of [-0.06, 0.06]) this.head.add(box(0.035, 0.04, 0.02, 0x1f1f24, x, 0.02, 0.131, false));
+    this.addFace();
     const hair = a.hair;
     const buzz = a.hairStyle === 'buzz';
     if (a.cap !== undefined) {

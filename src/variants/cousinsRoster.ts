@@ -3,6 +3,7 @@ import type { Appearance } from '../entities/skaterModel';
 /**
  * Fun Cousins cast. Each child keeps one top colour, hair and board of their own so all eight are easy to tell apart.
  * Only Neve and Delilah have long hair, only Delilah wears glasses. Seasons draw new clothes from this list alone.
+ * Kirby is the family dog, so she wears a dog suit; her clothes here only feed the others' season outfits.
  */
 export const COUSINS_ROSTER: Appearance[] = [
   {
@@ -32,6 +33,7 @@ export const COUSINS_ROSTER: Appearance[] = [
     bottomStyle: 'jeans',
     shoes: 0xd9534f,
     board: 0xf72585,
+    dogSuit: { collar: 0xe5262f },
   },
   {
     name: 'Hamish',
