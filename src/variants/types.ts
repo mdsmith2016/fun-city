@@ -27,10 +27,12 @@ export interface CollectRules {
 }
 
 export interface GameVariant {
-  readonly id: 'funCity' | 'clt';
+  readonly id: 'funCity' | 'clt' | 'cousins';
   readonly documentTitle: string;
   readonly titleHtml: string;
   readonly tagline: string;
+  /** Which city sits across the water. */
+  readonly backdrop: 'vancouver' | 'perth';
   readonly roster: readonly Appearance[];
   readonly vee: Record<VeeEvent, string>;
   readonly progression: ProgressionLabels;

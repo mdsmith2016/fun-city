@@ -6,6 +6,7 @@ export const cltVariant: GameVariant = {
   documentTitle: 'Fun CLTy',
   titleHtml: 'Fun <em>CLTy</em>',
   tagline: 'Quest for the North Star',
+  backdrop: 'vancouver',
   roster: CLT_ROSTER,
   vee: {
     start: `How do you do, fellow skaters?
