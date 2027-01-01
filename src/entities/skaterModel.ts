@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getHoodieFrontMaterial, HOODIE_FRONT_PLANE, type HoodieFrontArt } from './hoodieFront';
 import { getLongsleeveLogoMaterial, LONGSLEEVE_LOGO_PLANE, type LongsleeveLogo } from './topLogo';
 import { flatMaterial } from '../utils/lowpoly';
+import { lerp } from '../utils/math';
 
 export type HairStyle = 'short' | 'long' | 'ponytail' | 'bob' | 'buzz';
 export type TopStyle = 'tee' | 'hoodie' | 'longsleeve';
@@ -16,6 +17,10 @@ export interface Appearance {
   /** Walks on foot with no board (see Player). */
   walks?: boolean;
   gender: 'male' | 'female';
+  /** Children only: 0 smallest .. 1 tallest, which is still smaller than an adult. Unset means an adult. */
+  height?: number;
+  /** 0 skinny .. 1 heavier. Defaults to 0.5, average. */
+  build?: number;
   skin: number;
   hair: number;
   hairStyle: HairStyle;
@@ -190,14 +195,50 @@ const THIGH = 0.45;
 const SHIN = 0.45;
 const ANKLE = 0.11;
 const DECK_Y = 0.11;
-/** Ankle height above the deck top when the shoe sole rests on the ground (ground is 0.125 below the deck top). */
-const DECK_TOP_TO_GROUND_ANKLE = ANKLE - 0.125;
+const DECK_HALF_W = 0.11;
+/** World distance from the deck top down to the ground. */
+const GROUND_BELOW_DECK = 0.125;
+/** Ankle height above the deck top when the shoe sole rests on the ground. */
+const DECK_TOP_TO_GROUND_ANKLE = ANKLE - GROUND_BELOW_DECK;
+const TORSO_H = 0.52;
+const HEAD_H = 0.27;
+
+/**
+ * Children are the adult rig scaled uniformly about the deck top, so knees, feet and idle bob keep their
+ * proportions at any size. Both ranges run from height 0 to height 1.
+ */
+const CHILD_SCALE = [0.6, 0.88] as const;
+/** Caricature: the smaller the child, the bigger the head for the body. */
+const CHILD_HEAD_SCALE = [1.45, 1.14] as const;
+/** Neck showing between torso and head. */
+const CHILD_NECK = 0.085;
+/** Width and depth change from build 0 to build 1. */
+const BUILD_GIRTH = 0.45;
+
+/** Widen a body part without changing its length. */
+function thicken<T extends THREE.Object3D>(part: T, girth: number): T {
+  part.scale.x *= girth;
+  part.scale.z *= girth;
+  part.position.x *= girth;
+  part.position.z *= girth;
+  return part;
+}
 
 interface Leg {
   thigh: THREE.Group;
   knee: THREE.Group;
   foot: THREE.Group;
   side: 1 | -1;
+}
+
+/** A child's foot-down target beside the board, and the lean it was worked out for. */
+interface PlantSpot {
+  x: number;
+  y: number;
+  z: number;
+  /** Highest hip that still reaches the target. */
+  hipY: number;
+  lean: number;
 }
 
 interface Arm {
@@ -219,20 +260,26 @@ export class SkaterRig {
   private readonly torso = new THREE.Group();
   private readonly hips: THREE.Mesh;
   private readonly head = new THREE.Group();
+  /** Children only: joint on top of the torso that carries the neck and head. */
+  private readonly neck = new THREE.Group();
   private readonly legs: Leg[] = [];
   private readonly arms: Arm[] = [];
   private readonly skirt?: THREE.Mesh;
   private readonly torsoY = 0.08;
   /** On-foot skater: no board, stands upright and faces forward. */
   private readonly walker: boolean;
+  private readonly child: boolean;
+  private readonly girth: number;
   private mouth: THREE.Mesh | null = null;
 
   constructor(readonly appearance: Appearance) {
     const a = appearance;
     this.walker = !!a.walks;
+    this.child = a.height !== undefined;
+    this.girth = 1 + ((a.build ?? 0.5) - 0.5) * BUILD_GIRTH;
     const female = a.gender === 'female';
     const torsoW = female ? 0.38 : 0.44;
-    const shoulderX = torsoW / 2 + 0.06;
+    const shoulderX = (torsoW / 2 + 0.06) * this.girth;
 
     this.root.add(this.lean);
     this.lean.add(this.rider);
@@ -242,22 +289,34 @@ export class SkaterRig {
     }
 
     this.rider.rotation.order = 'YXZ';
-    if (female) this.rider.scale.setScalar(0.95);
+    if (a.height !== undefined) this.rider.scale.setScalar(lerp(...CHILD_SCALE, a.height));
+    else if (female) this.rider.scale.setScalar(0.95);
 
-    this.hips = box(torsoW - 0.04, 0.2, 0.24, a.bottomStyle === 'skirt' ? a.top : a.bottom);
+    this.hips = thicken(box(torsoW - 0.04, 0.2, 0.24, a.bottomStyle === 'skirt' ? a.top : a.bottom), this.girth);
     this.rider.add(this.hips);
     if (a.bottomStyle === 'skirt') {
-      this.skirt = new THREE.Mesh(SKIRT, flatMaterial(a.bottom));
+      this.skirt = thicken(new THREE.Mesh(SKIRT, flatMaterial(a.bottom)), this.girth);
       this.skirt.castShadow = true;
       this.rider.add(this.skirt);
     }
 
     this.rider.add(this.torso);
-    this.torso.add(this.cloth(torsoW, 0.52, 0.25, 0, 0.26, 0));
-    this.torso.add(box(0.1, 0.1, 0.1, a.skin, 0, 0.55, 0));
+    // Everything worn on the torso, so build widens it all together.
+    const trunk = thicken(new THREE.Group(), this.girth);
+    this.torso.add(trunk);
+    trunk.add(this.cloth(torsoW, TORSO_H, 0.25, 0, TORSO_H / 2, 0));
+    if (this.child) {
+      this.neck.position.y = TORSO_H;
+      // Sunk a little into the torso so no gap can open; it ends exactly where the head starts.
+      this.neck.add(box(0.1, CHILD_NECK + 0.03, 0.1, a.skin, 0, (CHILD_NECK - 0.03) / 2, 0));
+      this.torso.add(this.neck);
+    } else {
+      this.torso.add(box(0.1, 0.1, 0.1, a.skin, 0, 0.55, 0));
+    }
     if (a.topStyle === 'hoodie') {
-      this.torso.add(this.cloth(0.28, 0.16, 0.14, 0, 0.54, -0.12));
-      if (!a.hoodieFront) this.torso.add(this.cloth(0.3, 0.12, 0.03, 0, 0.14, 0.135));
+      // A child's hood sits lower so it doesn't ring the neck.
+      trunk.add(this.child ? this.cloth(0.28, 0.12, 0.12, 0, 0.5, -0.13) : this.cloth(0.28, 0.16, 0.14, 0, 0.54, -0.12));
+      if (!a.hoodieFront) trunk.add(this.cloth(0.3, 0.12, 0.03, 0, 0.14, 0.135));
       if (a.hoodieFront) {
         const panel = new THREE.Mesh(
           new THREE.PlaneGeometry(HOODIE_FRONT_PLANE.w, HOODIE_FRONT_PLANE.h),
@@ -268,7 +327,7 @@ export class SkaterRig {
         panel.castShadow = false;
         panel.receiveShadow = false;
         panel.renderOrder = 2;
-        this.torso.add(panel);
+        trunk.add(panel);
       }
     }
     if (a.topStyle === 'longsleeve' && a.longsleeveLogo) {
@@ -279,14 +338,14 @@ export class SkaterRig {
       front.castShadow = false;
       front.receiveShadow = false;
       front.renderOrder = 2;
-      this.torso.add(front);
+      trunk.add(front);
       const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), logoMat);
       back.position.set(0, 0.34, -0.132);
       back.rotation.y = Math.PI;
       back.castShadow = false;
       back.receiveShadow = false;
       back.renderOrder = 2;
-      this.torso.add(back);
+      trunk.add(back);
     }
     if (a.scarf !== undefined) {
       const c = a.scarf;
@@ -294,15 +353,23 @@ export class SkaterRig {
       const loopH = 0.03;
       const loopY = 0.54;
       // Neck loop on the torso (sits on body, not the lower face).
-      this.torso.add(box(0.27, loopH, 0.27, c, 0, loopY, -0.02));
-      this.torso.add(box(0.29, 0.025, 0.05, c, 0, loopY - 0.004, 0.1));
+      trunk.add(box(0.27, loopH, 0.27, c, 0, loopY, -0.02));
+      trunk.add(box(0.29, 0.025, 0.05, c, 0, loopY - 0.004, 0.1));
       const tailH = 0.36;
       const tailY = loopY - loopH / 2 - tailH / 2;
-      this.torso.add(box(0.038, tailH, 0.028, c, side * 0.1, tailY, 0.12));
+      trunk.add(box(0.038, tailH, 0.028, c, side * 0.1, tailY, 0.12));
     }
     this.buildHead();
-    this.torso.add(this.head);
-    this.head.position.set(0, 0.52 + 0.17, 0);
+    if (a.height !== undefined) {
+      const headScale = lerp(...CHILD_HEAD_SCALE, a.height);
+      this.head.scale.setScalar(headScale);
+      // Measured up from the neck top, so a bigger head grows upward instead of swallowing the neck.
+      this.head.position.set(0, CHILD_NECK + (HEAD_H / 2) * headScale, 0);
+      this.neck.add(this.head);
+    } else {
+      this.head.position.set(0, TORSO_H + 0.17, 0);
+      this.torso.add(this.head);
+    }
 
     for (const side of [1, -1] as const) {
       this.buildArm(side, shoulderX);
@@ -337,7 +404,7 @@ export class SkaterRig {
 
   private buildHead(): void {
     const a = this.appearance;
-    this.head.add(box(0.24, 0.27, 0.26, a.skin));
+    this.head.add(box(0.24, HEAD_H, 0.26, a.skin));
     if (a.blind) this.addBlindEyes();
     else for (const x of [-0.06, 0.06]) this.head.add(box(0.035, 0.04, 0.02, 0x1f1f24, x, 0.02, 0.131, false));
     const hair = a.hair;
@@ -404,12 +471,16 @@ export class SkaterRig {
       case 'short':
       case 'buzz':
         break;
-      case 'long':
+      case 'long': {
         // Hang slightly wider and farther back so shoulder sleeves don't z-fight through the hair.
-        this.head.add(box(0.295, 0.48, 0.085, hair, 0, -0.16, -0.17));
-        this.head.add(box(0.038, 0.3, 0.12, hair, 0.158, -0.02, -0.065));
-        this.head.add(box(0.038, 0.3, 0.12, hair, -0.158, -0.02, -0.065));
+        const [fallH, fallY] = this.child ? [0.4, -0.12] : [0.48, -0.16];
+        this.head.add(box(0.295, fallH, 0.085, hair, 0, fallY, -0.17));
+        // A child's side locks stop at the jaw so they never hang across the neck.
+        const [lockH, lockY] = this.child ? [HEAD_H, 0] : [0.3, -0.02];
+        this.head.add(box(0.038, lockH, 0.12, hair, 0.158, lockY, -0.065));
+        this.head.add(box(0.038, lockH, 0.12, hair, -0.158, lockY, -0.065));
         break;
+      }
       case 'ponytail': {
         const tail = box(0.09, 0.4, 0.09, hair, 0, -0.1, -0.245);
         tail.rotation.x = 0.35;
@@ -489,11 +560,12 @@ export class SkaterRig {
     const elbow = new THREE.Group();
     elbow.position.y = -0.27;
     shoulder.add(elbow);
-    shoulder.add(box(0.12, 0.27, 0.12, a.skin, 0, -0.135, 0));
-    shoulder.add(this.cloth(0.135, sleeveLen, 0.135, 0, -sleeveLen / 2 + 0.02, 0));
+    const g = this.girth;
+    shoulder.add(thicken(box(0.12, 0.27, 0.12, a.skin, 0, -0.135, 0), g));
+    shoulder.add(thicken(this.cloth(0.135, sleeveLen, 0.135, 0, -sleeveLen / 2 + 0.02, 0), g));
     const longSleeve = a.topStyle !== 'tee';
-    elbow.add(longSleeve ? this.cloth(0.1, 0.26, 0.1, 0, -0.13, 0) : box(0.1, 0.26, 0.1, a.skin, 0, -0.13, 0));
-    if (longSleeve) elbow.add(box(0.095, 0.07, 0.095, a.skin, 0, -0.29, 0));
+    elbow.add(thicken(longSleeve ? this.cloth(0.1, 0.26, 0.1, 0, -0.13, 0) : box(0.1, 0.26, 0.1, a.skin, 0, -0.13, 0), g));
+    if (longSleeve) elbow.add(thicken(box(0.095, 0.07, 0.095, a.skin, 0, -0.29, 0), g));
     this.torso.add(shoulder);
     this.arms.push({ shoulder, elbow, side });
   }
@@ -512,16 +584,17 @@ export class SkaterRig {
 
     const longPants = a.bottomStyle === 'jeans' || a.bottomStyle === 'flares';
     const flare = a.bottomStyle === 'flares';
+    const g = this.girth;
     if (a.bottomStyle === 'shorts') {
-      thigh.add(box(0.16, 0.3, 0.16, a.bottom, 0, -0.15, 0));
-      thigh.add(box(0.13, 0.16, 0.13, a.skin, 0, -0.37, 0));
+      thigh.add(thicken(box(0.16, 0.3, 0.16, a.bottom, 0, -0.15, 0), g));
+      thigh.add(thicken(box(0.13, 0.16, 0.13, a.skin, 0, -0.37, 0), g));
     } else {
-      thigh.add(box(0.16, THIGH, 0.16, longPants ? a.bottom : a.skin, 0, -THIGH / 2, 0));
+      thigh.add(thicken(box(0.16, THIGH, 0.16, longPants ? a.bottom : a.skin, 0, -THIGH / 2, 0), g));
     }
-    knee.add(box(0.135, SHIN, 0.135, longPants ? a.bottom : a.skin, 0, -SHIN / 2, 0));
+    knee.add(thicken(box(0.135, SHIN, 0.135, longPants ? a.bottom : a.skin, 0, -SHIN / 2, 0), g));
     if (flare) {
-      knee.add(box(0.2, 0.14, 0.22, a.bottom, 0, -SHIN + 0.1, 0.02));
-      knee.add(box(0.14, 0.16, 0.07, a.bottom, 0, -SHIN + 0.08, -0.1));
+      knee.add(thicken(box(0.2, 0.14, 0.22, a.bottom, 0, -SHIN + 0.1, 0.02), g));
+      knee.add(thicken(box(0.14, 0.16, 0.07, a.bottom, 0, -SHIN + 0.08, -0.1), g));
     }
     foot.add(box(0.15, 0.07, 0.3, a.shoes, 0, -0.045, 0.06));
     foot.add(box(0.155, 0.03, 0.31, 0xf1efe8, 0, -0.095, 0.06));
@@ -575,18 +648,27 @@ export class SkaterRig {
     }
     this.lean.rotation.z = p.lean;
 
-    this.board.position.y = DECK_Y + p.lift + p.boardLift;
+    // A flip pushes the board up into the legs; keep that in proportion to shorter ones.
+    const boardLift = this.child ? p.boardLift * this.rider.scale.y : p.boardLift;
+    this.board.position.y = DECK_Y + p.lift + boardLift;
     this.board.rotation.set(p.boardPitch, p.boardYaw, p.boardRoll);
     this.rider.position.y = DECK_Y + 0.015 + p.lift;
     this.rider.rotation.y = -Math.PI / 2;
 
-    const hipY = 0.9 - 0.32 * p.crouch;
+    // Adults swing the back leg out along the board. A child's can't reach past the tail to the ground, so it
+    // steps down beside the board on the chest side, and the front knee bends to let it.
+    const plant = this.child ? Math.max(p.push, p.brake) : 0;
+    const spot = plant > 0.001 ? this.plantSpot(p) : null;
+    let hipY = 0.9 - 0.32 * p.crouch;
+    if (spot) hipY = lerp(hipY, Math.min(hipY, spot.hipY), plant);
     const reach = Math.min(1, (hipY - ANKLE) / (THIGH + SHIN));
     const bend = Math.acos(reach);
 
     this.hips.position.y = hipY;
     this.torso.position.y = hipY + this.torsoY;
     this.torso.rotation.x = 0.08 + 0.55 * p.crouch;
+    // A child's big head would tip down over the neck as the torso leans in, so it stays upright.
+    this.neck.rotation.x = -this.torso.rotation.x;
     if (this.skirt) this.skirt.position.y = hipY - 0.08;
 
     // Foot brake: back leg straightens and swings out until the shoe touches the ground.
@@ -595,17 +677,51 @@ export class SkaterRig {
     for (const leg of this.legs) {
       leg.thigh.position.y = hipY;
       const back = leg.side === -1;
+      if (back && spot) {
+        this.stepDown(leg, hipY, spot, plant);
+        continue;
+      }
       const push = back ? p.push : 0;
       const brake = back ? p.brake : 0;
       const straight = 1 - Math.max(push, brake);
       leg.thigh.rotation.set(-bend * straight, 0, -(push * 0.75 * (1 - brake) + brake * brakeAngle));
       leg.knee.rotation.x = 2 * bend * straight + push * 0.5 * (1 - brake);
-      leg.foot.rotation.x = -bend * straight - push * 0.3 * (1 - brake);
-      leg.foot.rotation.z = brake * brakeAngle;
+      leg.foot.rotation.set(-bend * straight - push * 0.3 * (1 - brake), 0, brake * brakeAngle);
     }
 
     this.applyArms(p);
     this.updateSwearMouth();
+  }
+
+  /**
+   * Where a child's back ankle goes to put the sole on the road beside the board, in rider units from the hip joint.
+   * The ground and the deck edge are world distances, so they grow as the child shrinks.
+   */
+  private plantSpot(p: RigPose): PlantSpot {
+    const scale = this.rider.scale.y;
+    const x = (-0.3 * p.push - 0.2 * p.brake) / (p.push + p.brake);
+    // Clear of the deck edge, allowing for the heel behind the ankle.
+    const z = (DECK_HALF_W + 0.01) / scale + 0.095;
+    // The lean terms keep the sole on the road while the rider is rolled into a turn.
+    const y = ANKLE / Math.cos(p.lean) + z * Math.tan(p.lean) - GROUND_BELOW_DECK / scale;
+    const len = THIGH + SHIN - 0.005;
+    return { x, y, z, hipY: y + Math.sqrt(len * len - x * x - z * z), lean: p.lean };
+  }
+
+  /** Two-bone IK from the hip to a point part of the way from the deck to `spot`, keeping the sole level. */
+  private stepDown(leg: Leg, hipY: number, spot: PlantSpot, amount: number): void {
+    const x = spot.x * amount;
+    // Up and out before down, so the shoe steps over the deck edge rather than cutting through it.
+    const z = spot.z * Math.min(1, amount * 2.5);
+    const down = hipY - lerp(ANKLE, spot.y, amount * amount) - 0.07 * Math.sin(Math.PI * amount);
+    const len = Math.min(THIGH + SHIN, Math.hypot(x, down, z));
+    const pitch = -Math.asin(z / len);
+    const roll = Math.atan2(x, down);
+    const bend = Math.acos(len / (THIGH + SHIN));
+    leg.thigh.rotation.set(pitch - bend, 0, roll);
+    leg.knee.rotation.x = 2 * bend;
+    leg.foot.rotation.set(-(pitch + bend), 0, -roll);
+    leg.foot.rotateX(-spot.lean * amount);
   }
 
   /** Drop GPU resources when swapping outfits. Materials stay in the colour cache; only non-shared geometry is disposed. */

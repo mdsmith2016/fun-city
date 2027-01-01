@@ -8,6 +8,7 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Max',
     gender: 'male',
+    height: 0,
     skin: 0xf3d2b3,
     hair: 0xd9b36c,
     hairStyle: 'short',
@@ -21,6 +22,7 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Kirby',
     gender: 'female',
+    height: 0,
     skin: 0xf3d2b3,
     hair: 0xc4622d,
     hairStyle: 'bob',
@@ -34,6 +36,8 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Hamish',
     gender: 'male',
+    height: 0.2,
+    build: 0.6,
     skin: 0xf1c9a5,
     hair: 0x4a3222,
     hairStyle: 'short',
@@ -47,6 +51,8 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Neve',
     gender: 'female',
+    height: 0.4,
+    build: 0.3,
     skin: 0xf3d2b3,
     hair: 0xe6c36a,
     hairStyle: 'long',
@@ -60,6 +66,8 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Toby',
     gender: 'male',
+    height: 0.4,
+    build: 0.7,
     skin: 0xeabf98,
     hair: 0x1c1714,
     hairStyle: 'short',
@@ -75,6 +83,8 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Zack',
     gender: 'male',
+    height: 0.5,
+    build: 0.3,
     skin: 0xf1c9a5,
     hair: 0x8a5a33,
     hairStyle: 'short',
@@ -90,6 +100,8 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Delilah',
     gender: 'female',
+    height: 0.7,
+    build: 0.3,
     skin: 0xf1c9a5,
     hair: 0x2e211b,
     hairStyle: 'long',
@@ -104,6 +116,7 @@ export const COUSINS_ROSTER: Appearance[] = [
   {
     name: 'Ari',
     gender: 'male',
+    height: 1,
     skin: 0xeabf98,
     hair: 0x151515,
     hairStyle: 'short',
