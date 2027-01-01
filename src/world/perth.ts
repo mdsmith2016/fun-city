@@ -31,10 +31,14 @@ const LAND_Y = 14;
 const SHORE_Z = -214;
 const CREST_Z = -264;
 
-const BELL = { x: -118, z: -280 };
-const SHED = { x: -35, z: -150, yaw: 0.52 };
-const SPANDA = { x: 0, z: -268 };
-const BRIDGE = { x: 85, z: -204 };
+/** The near edge of the river: the top of the plaza's seawall. */
+const NEAR_BANK_Z = -44;
+
+const BELL = { x: -121, z: -280, yaw: 0.36 };
+// Well out in the river, so it slides less across the far landmarks as the skater moves along the water.
+const SHED = { x: -42, z: -180, scale: 1.25, jettyX: -20 };
+const SPANDA = { x: 6, z: -268 };
+const BRIDGE = { x: 90, z: -204 };
 
 const icosa = new THREE.IcosahedronGeometry(1, 0);
 
@@ -287,38 +291,57 @@ function addCbd(batch: StaticBatch) {
 
 // --- Swan Bell Tower ---------------------------------------------------------------
 
-const GLASS = 0x238f86;
-const MULLION = 0xa6dcd3;
-const COPPER = [0x9a5534, 0x87492f];
+const GLASS = 0x1f7593;
+const MULLION = 0x9fcbdc;
+const COPPER = [0x70432f, 0x7c4b35];
 
-/** One copper sail beside the glass core: bulging low down, its pointed tip standing clear of the spire. */
-function bellWing(batch: StaticBatch, side: 1 | -1, height: number) {
-  const { x, z } = BELL;
-  const rows = 16;
-  const cols = 6;
-  const point = (v: number, u: number): Point => {
-    const radius = 11 + 8 * Math.sin(Math.PI * v * 0.85) - 3 * v * v;
-    const spread = 1.05 * (v < 0.3 ? 0.85 + v * 0.5 : Math.max(0, 1 - Math.pow((v - 0.3) / 0.7, 1.5)));
-    const a = side * (1.68 + u * spread);
-    return [x + Math.sin(a) * radius, LAND_Y + v * height, z + Math.cos(a) * radius];
+/** Radius of the bulb the two copper shells make: widest low down, closing in to the spire at y = 50. */
+function bulbRadius(y: number): number {
+  const v = Math.min(1, y / 50);
+  if (v < 0.28) return 15 * (0.86 + 0.14 * Math.sin((v / 0.28) * (Math.PI / 2)));
+  return 4.4 + 10.6 * Math.pow(Math.max(0, Math.cos(((v - 0.28) / 0.72) * (Math.PI / 2))), 0.8);
+}
+
+/** A point on a surface of revolution around the tower; `angle` is measured from the front. */
+function bellPoint(radius: number, angle: number, y: number): Point {
+  const a = angle + BELL.yaw;
+  return [BELL.x + Math.sin(a) * radius, LAND_Y + y, BELL.z + Math.cos(a) * radius];
+}
+
+/**
+ * One copper shell: half the bulb, leaving a vertical slot of glass at the front, drawn to a point against
+ * the side of the spire.
+ */
+function bellShell(batch: StaticBatch, side: 1 | -1, height: number) {
+  const rows = 22;
+  const cols = 9;
+  const edges = (v: number) => {
+    const radius = bulbRadius(v * 50);
+    const front = v >= 1 ? Math.PI / 2 : Math.asin(Math.min(1, (4.4 + 0.5 * (1 - v)) / radius));
+    const closing = Math.min(1, Math.max(0, (v - 0.55) / 0.45));
+    const back = Math.PI - (Math.PI / 2) * closing * closing;
+    return { radius, front, back };
   };
-  const out: number[] = [];
+  const point = (v: number, u: number): Point => {
+    const { radius, front, back } = edges(v);
+    return bellPoint(radius, side * (front + (back - front) * u), v * height);
+  };
+  const bands: number[][] = [[], []];
   for (let i = 0; i < rows; i++) {
+    const out = bands[Math.floor(i / 2) % 2];
     for (let j = 0; j < cols; j++) {
-      const a = point(i / rows, (j / cols) * 2 - 1);
-      const b = point(i / rows, ((j + 1) / cols) * 2 - 1);
-      const c = point((i + 1) / rows, ((j + 1) / cols) * 2 - 1);
-      const d = point((i + 1) / rows, (j / cols) * 2 - 1);
+      const a = point(i / rows, j / cols);
+      const b = point(i / rows, (j + 1) / cols);
+      const c = point((i + 1) / rows, (j + 1) / cols);
+      const d = point((i + 1) / rows, j / cols);
       // Both windings: the shell is seen from inside as well as out.
       quad(out, a, b, c, d);
       quad(out, d, c, b, a);
     }
   }
-  batch.add(triangles(out), (_x, y) => COPPER[Math.floor((y - LAND_Y) / 3.5) % 2]);
-  for (const u of [-1, 1]) {
-    const edge = Array.from({ length: rows + 1 }, (_, i) => point(i / rows, u));
-    batch.add(sweep(edge, () => [0.65, 0.65]), 0x74c9ac);
-  }
+  bands.forEach((band, i) => batch.add(triangles(band), COPPER[i]));
+  const lip = Array.from({ length: rows + 1 }, (_, i) => point(i / rows, 0));
+  batch.add(sweep(lip, () => [0.28, 0.28]), 0x6f9c86);
 }
 
 function addBellTower(batch: StaticBatch) {
@@ -327,45 +350,63 @@ function addBellTower(batch: StaticBatch) {
   const drum = (rTop: number, rBottom: number, y0: number, h: number, color: number, sides = 10) =>
     batch.add(new THREE.CylinderGeometry(rTop, rBottom, h, sides), color, x, y + y0 + h / 2, z);
 
-  drum(17, 18, 0, 2.5, 0xd9d2c3, 16);
-  drum(9, 10, 2.5, 29, GLASS);
-  for (let h = 7.5; h < 30; h += 5.5) drum(10.1, 10.1, h, 0.5, MULLION);
-  drum(5.6, 9, 31.5, 5, MULLION);
-  drum(1.5, 5.4, 36.5, 33, GLASS, 8);
-  for (let h = 41; h < 68; h += 5) {
-    const r = 5.4 - ((h - 36.5) / 33) * 3.9;
-    drum(r + 0.3, r + 0.3, h, 0.55, MULLION, 8);
+  // Glass core: a drum just inside the shells up to its flat top, then the spire.
+  const core: Array<[height: number, radius: number]> = [
+    ...[0, 5, 10, 16, 22, 28, 33, 37].map((h): [number, number] => [h, bulbRadius(h) - 1]),
+    [37.4, 6.2], [50, 3.9], [70, 1.5],
+  ];
+  const coreRadius = (h: number) => {
+    const i = Math.max(1, core.findIndex(([top]) => top >= h));
+    const [h0, r0] = core[i - 1];
+    const [h1, r1] = core[i];
+    return r0 + ((r1 - r0) * (h - h0)) / (h1 - h0);
+  };
+  const profile = core.map(([h, r]) => new THREE.Vector2(r, h));
+  batch.add(new THREE.LatheGeometry(profile, 20), GLASS, x, y, z);
+  for (let h = 6; h < 68; h += 5.2) drum(coreRadius(h + 0.45) + 0.15, coreRadius(h) + 0.15, h, 0.45, MULLION, 20);
+  for (const angle of [-0.2, 0, 0.2]) {
+    const line = core.slice(0, 8).map(([h, r]) => bellPoint(r + 0.15, angle, h));
+    batch.add(sweep(line, () => [0.16, 0.16]), MULLION);
   }
+
+  drum(15.5, 16.5, -0.5, 2.2, 0xd9d2c3, 18);
   drum(0.7, 1.8, 69.5, 8, 0xd5d9dc, 6);
   drum(0.35, 0.55, 77.5, 8, 0xe8ecef, 5);
-  bellWing(batch, -1, 50);
-  bellWing(batch, 1, 57);
+  bellShell(batch, -1, 50);
+  bellShell(batch, 1, 53);
 }
 
 // --- Crawley Edge Boatshed -----------------------------------------------------------
 
 function addBoatshed(batch: StaticBatch) {
-  const { x, z, yaw } = SHED;
+  const { x, z, scale, jettyX } = SHED;
+  // Faces down its own jetty, which lands on the plaza's seawall.
+  const yaw = Math.atan2(jettyX - x, NEAR_BANK_Z - z);
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
+  const floor = 0.4;
   // Local frame: +z is out of the front door, along the jetty.
-  const box = (
+  const place = (
     w: number, h: number, d: number, color: THREE.ColorRepresentation,
     lx: number, y: number, lz: number, roll = 0,
   ) => batch.box(w, h, d, color, x + lx * cos + lz * sin, y, z - lx * sin + lz * cos, yaw, 0, roll);
+  // The shed itself, with heights measured from its floor, before scaling.
+  const box = (
+    w: number, h: number, d: number, color: THREE.ColorRepresentation,
+    lx: number, y: number, lz: number, roll = 0,
+  ) => place(w * scale, h * scale, d * scale, color, lx * scale, floor + y * scale, lz * scale, roll);
 
   const width = 21;
   const depth = 15;
-  const floor = 0.4;
-  const eaves = floor + 8.4;
+  const eaves = 8.4;
   const rise = 6;
   const front = depth / 2;
   const blue = 0x58a4e8;
   const white = WHITE;
 
-  box(width, eaves - floor, depth, blue, 0, (floor + eaves) / 2, 0);
-  batch.add(prism, blue, x, eaves, z, 0, yaw, 0, width, rise, depth);
-  for (let h = floor + 1.3; h < eaves; h += 1.3) box(width + 0.1, 0.16, depth + 0.1, 0x3f86c9, 0, h, 0);
+  box(width, eaves, depth, blue, 0, eaves / 2, 0);
+  batch.add(prism, blue, x, floor + eaves * scale, z, 0, yaw, 0, width * scale, rise * scale, depth * scale);
+  for (let h = 1.3; h < eaves; h += 1.3) box(width + 0.1, 0.16, depth + 0.1, 0x3f86c9, 0, h, 0);
 
   const pitch = Math.atan2(rise, width / 2);
   const slope = Math.hypot(width / 2, rise) + 1.4;
@@ -376,29 +417,33 @@ function addBoatshed(batch: StaticBatch) {
     box(slope, 0.95, 0.5, white, lx, y - 0.1, front + 1, -side * pitch);
   }
 
-  box(3.4, 6, 0.4, white, 0, floor + 3, front + 0.15);
+  box(3.4, 6, 0.4, white, 0, 3, front + 0.15);
   for (const side of [-1, 1]) {
-    box(3.2, 3.8, 0.4, white, side * 6.4, floor + 4.2, front + 0.15);
-    box(0.25, 3.8, 0.2, 0x8fa8bd, side * 6.4, floor + 4.2, front + 0.4);
-    box(3.2, 0.25, 0.2, 0x8fa8bd, side * 6.4, floor + 4.2, front + 0.4);
-    box(0.5, 8.9, 0.4, white, (side * width) / 2, floor + 4.4, front);
+    box(3.2, 3.8, 0.4, white, side * 6.4, 4.2, front + 0.15);
+    box(0.25, 3.8, 0.2, 0x8fa8bd, side * 6.4, 4.2, front + 0.4);
+    box(3.2, 0.25, 0.2, 0x8fa8bd, side * 6.4, 4.2, front + 0.4);
+    box(0.5, 8.9, 0.4, white, (side * width) / 2, 4.4, front);
   }
   box(1, 2.4, 0.6, 0x2f5f9e, 0, eaves + 1.5, front + 0.2);
   box(1.3, 0.8, 0.8, 0xe3b72d, 0, eaves, front + 0.2);
 
-  box(width + 0.6, 0.7, depth + 0.6, 0xd8d2c4, 0, floor - 0.2, 0);
+  box(width + 0.6, 0.7, depth + 0.6, 0xd8d2c4, 0, -0.2, 0);
+  const stiltHeight = floor - WATER_Y + 1;
   for (const lx of [-9.4, -3.2, 3.2, 9.4]) {
-    for (const lz of [-6, 6]) box(1, floor - WATER_Y + 1, 1, 0x5a4636, lx, (floor + WATER_Y - 1) / 2, lz);
+    for (const lz of [-6, 6]) {
+      place(1.1, stiltHeight, 1.1, 0x5a4636, lx * scale, floor - stiltHeight / 2, lz * scale);
+    }
   }
 
-  const length = 84;
-  const deck = floor - 0.25;
-  box(4.2, 0.95, length, 0xe2c99e, 0, deck, front + length / 2);
-  // Posts stop under the deck so the jetty reads as one long beam rather than a row of stumps.
-  const postHeight = deck - WATER_Y + 1;
-  for (const side of [-1, 1]) {
-    for (let lz = front + 5; lz <= front + length; lz += 7) {
-      box(0.6, postHeight, 0.6, 0x5a4636, side * 1.6, deck - postHeight / 2, lz);
+  // Deck top sits just under the seawall's, so the near end disappears into it.
+  const deckTop = -0.02;
+  const start = front * scale;
+  const end = Math.hypot(jettyX - x, NEAR_BANK_Z - z);
+  place(2.6, 0.55, end - start, 0xe2c99e, 0, deckTop - 0.275, (start + end) / 2);
+  const postHeight = deckTop - WATER_Y + 1;
+  for (let lz = start + 4; lz < end - 2; lz += 8) {
+    for (const side of [-1, 1]) {
+      place(0.5, postHeight, 0.5, 0x5a4636, side * 1, deckTop - 0.5 - postHeight / 2, lz);
     }
   }
 }
@@ -434,7 +479,7 @@ function addSpanda(batch: StaticBatch) {
 
 // [x from the middle, height above water]: shore end, small swan neck, dip, tall arch, dip, neck, shore end.
 const NECKS: Array<[number, number]> = [
-  [-76, 10], [-55, 31], [-33, 2], [0, 60], [33, 2], [56, 36], [76, 10],
+  [-64, 10], [-46, 31], [-27, 2], [0, 60], [27, 2], [47, 36], [64, 10],
 ];
 const DECK_Y = WATER_Y + 10;
 
