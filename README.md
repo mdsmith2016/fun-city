@@ -11,12 +11,12 @@ Requires Node 20.19+ (developed on Node 25).
 ```sh
 npm install
 npm run dev        # dev server at http://localhost:5173
-npm run build      # typecheck + dist/ (Fun City) and dist/CLT/ (Fun CLTy)
+npm run build      # typecheck + dist/ (Fun City), dist/CLT/ (Fun CLTy) and dist/cousins/ (Fun Cousins)
 npm run preview    # serve dist/
 npm run typecheck  # tsc only
 ```
 
-`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/` (GitHub Pages: `…/fun-city/` and `…/fun-city/CLT/`). Locally, dev serves both at `/` and `/CLT/`. Variant packs live in `src/variants/`; pathname containing `/CLT` selects CLT. Serve over http, not `file://`.
+`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/`; **Fun Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/` and `…/fun-city/cousins/`). Locally, dev and preview serve all three at `/`, `/CLT/` and `/cousins/`. Variant packs live in `src/variants/`; a `CLT` or `cousins` segment in the pathname (any case) selects that variant, and the folder names are listed once in `src/variants/paths.ts`. Serve over http, not `file://`.
 
 ## Controls
 
@@ -46,9 +46,13 @@ Scoring: each new trick bumps the multiplier (x1 -> x1.5 -> x2 ... max x5), repe
 
 Two blocks share one layout (`level.ts`) and sit in a line toward the water. **Phase: MVP** is the grey block (every colour collapsed to grey, props reduced to plain boxes); **Phase: RSP** is the colourful block that meets the seawall. Until RSP unlocks, MVP's water-facing edge is closed by construction barriers and "ROADMAP UNDER CONSTRUCTION" signs, with unfinished roads fading out beyond them. Unlocking sinks the barriers for good and raises the RSP block; you can skate back and forth freely.
 
-**Fun City:** each block holds 12 collectables (4 Jira, 4 clocks, 4 Miro). Collect all 12 to advance. **Fun CLTy:** 10 North Star icons spawn; collecting **9 of 10** advances the phase (the tenth is the joke — you never need it). Placement rules are the same otherwise (~two thirds at grind height).
+**Fun City** and **Fun Cousins:** each block holds 12 collectables (4 Jira, 4 clocks, 4 Miro). Collect all 12 to advance. **Fun CLTy:** 10 North Star icons spawn; collecting **9 of 10** advances the phase (the tenth is the joke — you never need it). Placement rules are the same otherwise (~two thirds at grind height).
 
-Completing a phase starts the next (RSP, then **Season: 1**, 2, 3…). Seasons re-randomise collectables and re-dress the skater. Vee copy lives in `src/variants/funCity.ts` and `src/variants/clt.ts`.
+Completing a phase starts the next (RSP, then **Season: 1**, 2, 3…). Seasons re-randomise collectables and re-dress the skater. Vee copy lives in `src/variants/funCity.ts` and `src/variants/clt.ts` (Fun Cousins reuses Fun City's with its own name).
+
+## Children
+
+Fun Cousins' skaters set `height` (0..1) and optionally `build` (0..1, 0.5 average). A child is the adult rig scaled uniformly about the deck top, with a caricature head on its own neck joint, so knees and feet behave the same at every size. A short leg can't reach the road past the tail, so children push and brake with the back foot beside the board. Leave `height` unset for an adult.
 
 Debug: `U` completes the current block as if everything were collected. Nothing is saved; each run starts at MVP. The collectable icons are drawn in `src/game/collectIcons.ts` (swap a draw function for `drawImage` to use real art).
 
@@ -56,7 +60,7 @@ Debug: `U` completes the current block as if everything were collected. Nothing 
 
 ```
 index.html               page shell, mounts #app
-vite.config.ts           relative base, chunk warning limit
+vite.config.ts           relative base, variant path rewrites, chunk warning limit
 src/
   main.ts                bootstrap (exposes window.__game in dev only)
   core/
@@ -71,17 +75,22 @@ src/
     collectIcons.ts      canvas art for Jira / clock / Miro icons
     progression.ts       Phase MVP -> Phase RSP -> Season N label/state
     vee.ts               VeeEvent type only (copy in variants/)
-  variants/
-    funCity.ts           Fun City title, roster ref, collect rules, Vee copy
-    clt.ts               Fun CLTy variant pack
-    index.ts             detect `/CLT` path, export active variant
     select.ts            character-select stage (3D line-up of the roster)
     followCamera.ts      third-person chase camera
     tricks.ts            five air tricks + grind/slide classification and names
     scoring.ts           score, combo multiplier, line total/banking
+  variants/
+    funCity.ts           Fun City title, roster ref, collect rules, Vee copy
+    clt.ts               Fun CLTy variant pack
+    cltRoster.ts         the Fun CLTy cast
+    cousins.ts           Fun Cousins variant pack (Fun City content, own cast, Perth backdrop)
+    cousinsRoster.ts     the eight children
+    paths.ts             folder each variant is served from (shared with vite.config.ts)
+    types.ts             GameVariant
+    index.ts             pick the active variant from the pathname
   entities/
     skaterModel.ts       low-poly skater + board from boxes, procedural pose (2-bone leg IK)
-    roster.ts            the 19 skaters (fixed, pre-shuffled order; per-skater options are listed at the top of the file)
+    roster.ts            Fun City's 19 skaters (fixed, pre-shuffled order; per-skater options are listed at the top of the file)
     player.ts            arcade physics: ground / air / grind modes, collisions, animation state
   world/
     level.ts             the one block layout (ground, plaza, rails/ledges/walls/benches, trees, lamps, perimeter) + grey/colour options
