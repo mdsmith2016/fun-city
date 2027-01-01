@@ -86,11 +86,11 @@ export function makeSelectPirateShip(): THREE.Group {
   return ship;
 }
 
-function makeSky(): THREE.Mesh {
+export function makeSky(topColor = SKY_TOP, horizonColor = SKY_HORIZON): THREE.Mesh {
   const radius = 4000;
   const geo = new THREE.SphereGeometry(radius, 16, 10);
-  const top = new THREE.Color(SKY_TOP);
-  const horizon = new THREE.Color(SKY_HORIZON);
+  const top = new THREE.Color(topColor);
+  const horizon = new THREE.Color(horizonColor);
   const pos = geo.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
@@ -108,19 +108,19 @@ function makeSky(): THREE.Mesh {
   return mesh;
 }
 
-function makeWater(): THREE.Mesh {
+export function makeWater(color = 0x2f7ea8): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(8000, 3400);
   geo.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x2f7ea8 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
   mesh.position.set(0, -1.3, -44 - 1700);
   return mesh;
 }
 
-function makeClouds(): THREE.Mesh {
+export function makeClouds(count = 16, color: THREE.ColorRepresentation = 0xffffff): THREE.Mesh {
   const rand = mulberry32(21);
   const batch = new StaticBatch();
   const puff = new THREE.IcosahedronGeometry(1, 0);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < count; i++) {
     const a = rand() * Math.PI * 2;
     const r = 900 + rand() * 2200;
     const cx = Math.cos(a) * r;
@@ -128,7 +128,7 @@ function makeClouds(): THREE.Mesh {
     const cy = 420 + rand() * 260;
     const s = 90 + rand() * 90;
     for (let k = 0; k < 3; k++) {
-      batch.add(puff, 0xffffff,
+      batch.add(puff, color,
         cx + (k - 1) * s * 0.9, cy + (k === 1 ? s * 0.12 : 0), cz + (rand() - 0.5) * s * 0.4,
         0, rand() * 3, 0, s * (0.8 + rand() * 0.4), s * 0.32, s * 0.55);
     }
