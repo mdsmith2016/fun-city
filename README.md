@@ -99,6 +99,7 @@ src/
     backdrop.ts          builds the active variant's backdrop (Vancouver or Perth)
     skyline.ts           Vancouver: sky, water, mountains, Canada Place, Lions Gate Bridge, Harbour Centre, Science World
     perth.ts             Perth: Swan River, beach, Bell Tower, Crawley boatshed, Elizabeth Quay rings, Matagarup Bridge
+    dirtCourse.ts        Fun Cousins' dirt-bike course: heightfield, dirt, tyre stacks, hay bales, start gate, parked bike
     types.ts             Obstacle / World types
   ui/
     ui.ts, style.css     HTML/CSS overlays: title, select, pause, HUD
@@ -111,6 +112,7 @@ src/
 
 ## Notes
 
-- World is flat (y = 0). Obstacles are line segments with a width and a flat top; grind/slide capture, ground collision and bounds are all simple 2D checks in `player.ts`. No physics library.
+- The ground is flat (y = 0) except for Fun Cousins' dirt-bike course on the first block (`dirtCourse.ts`): a heightfield that `World.groundHeight` samples and the dirt is drawn from. The skater follows and tilts with it, and a fast enough run off a jump's lip gets air.
+- Obstacles are line segments with a width and a flat top; grind/slide capture, ground collision and bounds are all simple 2D checks in `player.ts`. No physics library.
 - Static art is merged per category (ground, props, buildings, backdrop) so a frame is ~75 draw calls, most of them the skater and its shadow.
 - Placeholder content: skater names/outfits, the title "Fun City", and the world layout are all easy to swap (`roster.ts`, `ui.ts`, `world.ts` `buildProps`).
