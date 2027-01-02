@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { StaticBatch } from '../utils/batch';
+import { getVariant } from '../variants';
+import { buildDirtCourse } from './dirtCourse';
 import { buildGate } from './gate';
 import { buildLevel, type LevelBuild, type LevelOptions } from './level';
 import type { Bounds, World } from './types';
@@ -35,6 +37,13 @@ export function buildWorld(): World {
   for (const l of built) {
     l.group.visible = false;
     group.add(l.group);
+  }
+
+  // Fun Cousins has a dirt-bike course on the first block.
+  const course = getVariant().id === 'cousins' ? buildDirtCourse(LEVELS[0].dz) : null;
+  if (course) {
+    built[0].group.add(course.group);
+    built[0].circles.push(...course.circles);
   }
 
   const gate = buildGate(HALF_WIDTH);
@@ -80,7 +89,7 @@ export function buildWorld(): World {
     circles,
     bounds,
     spawn: { x: -18, z: LEVELS[0].dz + 12, heading: Math.PI },
-    groundHeight: () => 0,
+    groundHeight: course?.height ?? (() => 0),
     levelCount: LEVELS.length,
     levelData: built.map((l, i) => ({ obstacles: l.obstacles, circles: l.circles, dz: LEVELS[i].dz })),
     get unlocked() {
