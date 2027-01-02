@@ -102,7 +102,7 @@ export class Game {
     this.scene.add(this.world.group, this.backdrop.group, this.collectables.group);
 
     this.select = new CharacterSelect();
-    this.follow = new FollowCamera(this.camera, this.world.bounds, this.world.obstacles);
+    this.follow = new FollowCamera(this.camera, this.world.bounds, this.world.obstacles, this.world.groundHeight);
     handleResize(container, this.renderer, [this.camera, this.select.camera]);
 
     this.debug = new DebugOverlay(this.renderer);

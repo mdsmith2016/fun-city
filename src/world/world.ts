@@ -80,6 +80,7 @@ export function buildWorld(): World {
     circles,
     bounds,
     spawn: { x: -18, z: LEVELS[0].dz + 12, heading: Math.PI },
+    groundHeight: () => 0,
     levelCount: LEVELS.length,
     levelData: built.map((l, i) => ({ obstacles: l.obstacles, circles: l.circles, dz: LEVELS[i].dz })),
     get unlocked() {

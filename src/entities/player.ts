@@ -29,6 +29,29 @@ const LAND_FORGIVENESS = 0.4;
 /** While descending, anything within this height above a surface's top gets sucked onto it. */
 const STICK_HEIGHT = 0.6;
 
+/** Gravity felt along a slope. Weak enough that pushing always beats the steepest dirt. */
+const SLOPE_ACCEL = 7;
+/** Rolling downhill alone can't take you past this. */
+const MAX_DOWNHILL_SPEED = 11;
+/** The ground climbs this far behind and falls away this far ahead when judging a lip. */
+const LIP_SAMPLE = 0.3;
+/** To leave a lip you must be climbing this fast, and the ground ahead must turn away by this much (m/s). */
+const LAUNCH_RISE = 1.8;
+const LAUNCH_KINK = 1.8;
+const LAUNCH_POP = 1.15;
+const MAX_LAUNCH_VY = 5.5;
+/** Share of the climbing speed an ollie off a slope keeps. */
+const OLLIE_SLOPE_BOOST = 0.5;
+/** Half the wheelbase and half the track: where the wheels meet the ground. */
+const TRUCK_Z = 0.27;
+const TRUCK_X = 0.13;
+/** How fast the board can turn to match the ground (rad/s, and m/s of settling onto its wheels). */
+const TILT_RATE = 7;
+const AIR_LEVEL_RATE = 2.5;
+const SETTLE_RATE = 1.5;
+/** Start matching the slope below when this close above it on the way down. */
+const LAND_ANTICIPATE = 0.6;
+
 const WALK_SPEED = 3.4;
 const WALK_BACK_SPEED = 2.0;
 const WALK_ACCEL = 16;
@@ -41,7 +64,8 @@ interface ActiveTrick {
 }
 
 /**
- * Arcade skater controller. Flat world: the ground is y = 0 and the only vertical surfaces are the obstacles' flat tops.
+ * Arcade skater controller. The ground is `world.groundHeight` (0 unless a variant has terrain) and the only other
+ * surfaces are the obstacles' flat tops.
  * Three modes: rolling on the ground, flying through the air, and locked to an obstacle (grind/slide).
  * Landings never fail: tricks always complete, you never fall off the board.
  */
@@ -56,7 +80,11 @@ export class Player {
   vy = 0;
   mode: Mode = 'ground';
 
-  private prev = { x: 0, y: 0, z: 0, h: 0 };
+  /** Lean of the board to match the ground, and the drop that puts all four wheels on it. */
+  private pitch = 0;
+  private roll = 0;
+  private sink = 0;
+  private prev = { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, sink: 0 };
   private readonly pose: RigPose = neutralPose();
   private spinYaw = 0;
 
@@ -104,7 +132,7 @@ export class Player {
     this.walkPhase = 0;
     this.walkAmt = 0;
     this.x = x;
-    this.y = 0;
+    this.y = this.world.groundHeight(x, z);
     this.z = z;
     this.heading = heading;
     this.speed = 0;
@@ -117,7 +145,8 @@ export class Player {
     this.spinYaw = 0;
     this.pushAmt = 0;
     Object.assign(this.pose, neutralPose());
-    this.prev = { x, y: 0, z, h: heading };
+    this.pitch = this.roll = this.sink = 0;
+    this.prev = { x, y: this.y, z, h: heading, pitch: 0, roll: 0, sink: 0 };
     this.render(1);
   }
 
@@ -141,6 +170,9 @@ export class Player {
     this.prev.y = this.y;
     this.prev.z = this.z;
     this.prev.h = this.heading;
+    this.prev.pitch = this.pitch;
+    this.prev.roll = this.roll;
+    this.prev.sink = this.sink;
 
     const steer = keys.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
     if (keys.justPressed('Space')) this.jumpBuf = JUMP_BUFFER;
@@ -157,6 +189,7 @@ export class Player {
         this.updateGrind(dt, keys);
         break;
     }
+    this.updateTilt(dt);
     this.updatePose(dt, keys, steer);
   }
 
@@ -166,8 +199,13 @@ export class Player {
     v.y = lerp(this.prev.y, this.y, alpha);
     v.z = lerp(this.prev.z, this.z, alpha);
     v.h = lerpAngle(this.prev.h, this.heading, alpha);
-    this.rig.root.position.set(v.x, v.y, v.z);
-    this.rig.root.rotation.y = v.h + this.spinYaw;
+    this.rig.root.position.set(v.x, v.y + lerp(this.prev.sink, this.sink, alpha), v.z);
+    this.rig.root.rotation.set(
+      lerp(this.prev.pitch, this.pitch, alpha),
+      v.h + this.spinYaw,
+      lerp(this.prev.roll, this.roll, alpha),
+      'YXZ',
+    );
     this.rig.apply(this.pose);
   }
 
@@ -183,6 +221,7 @@ export class Player {
     this.move(dt);
     this.resolveStatics();
     this.clampBounds();
+    this.y = this.world.groundHeight(this.x, this.z);
     if (this.jumpBuf > 0) this.ollie();
   }
 
@@ -196,14 +235,78 @@ export class Player {
     } else {
       this.speed = Math.max(0, this.speed - (0.3 * this.speed + 0.25) * dt);
     }
+    this.rollSlope(dt);
     if (keys.isDown('KeyS') || keys.isDown('ArrowDown')) this.speed = Math.max(0, this.speed - BRAKE * dt);
 
     this.turn(dt, steer, 1);
     this.move(dt);
     this.resolveStatics();
     this.clampBounds();
+    this.y = this.world.groundHeight(this.x, this.z);
 
     if (this.jumpBuf > 0) this.ollie();
+    else this.launchOffLip();
+  }
+
+  // --- terrain ------------------------------------------------------------------
+
+  /** Rise per metre of the ground along the heading, between `from` and `to` metres ahead. */
+  private slope(from: number, to: number): number {
+    const fx = Math.sin(this.heading);
+    const fz = Math.cos(this.heading);
+    const ahead = this.world.groundHeight(this.x + fx * to, this.z + fz * to);
+    const behind = this.world.groundHeight(this.x + fx * from, this.z + fz * from);
+    return (ahead - behind) / (to - from);
+  }
+
+  /** Climbing costs speed and descending gives it back. A stalled skater holds rather than rolling backwards. */
+  private rollSlope(dt: number): void {
+    const s = this.slope(-TRUCK_Z, TRUCK_Z);
+    if (s === 0) return;
+    const speed = this.speed - SLOPE_ACCEL * s * dt;
+    this.speed = s > 0 ? Math.max(0, speed) : Math.max(this.speed, Math.min(speed, MAX_DOWNHILL_SPEED));
+  }
+
+  /** Fly off a jump's lip if fast enough; slower riders, and rounded bumps, just roll over. */
+  private launchOffLip(): void {
+    const rise = this.slope(-LIP_SAMPLE, 0) * this.speed;
+    if (rise < LAUNCH_RISE || rise - this.slope(0, LIP_SAMPLE) * this.speed < LAUNCH_KINK) return;
+    this.mode = 'air';
+    this.vy = Math.min(MAX_LAUNCH_VY, rise * LAUNCH_POP);
+    this.airTime = 0;
+    this.ollied = false;
+    this.ollieT = 99;
+    this.airTricks = [];
+    this.trick = null;
+  }
+
+  /** Match the board to the ground under its wheels. Walkers stay upright. */
+  private updateTilt(dt: number): void {
+    const ground = this.world.groundHeight;
+    const height = ground(this.x, this.z);
+    const rolling = this.mode === 'ground';
+    const touching = rolling || (this.mode === 'air' && this.vy < 0 && this.y - height < LAND_ANTICIPATE);
+    let pitch = 0;
+    let roll = 0;
+    let sink = 0;
+    if (touching && !this.walks) {
+      const fx = Math.sin(this.heading) * TRUCK_Z;
+      const fz = Math.cos(this.heading) * TRUCK_Z;
+      // The rider's +x, which is their left.
+      const lx = Math.cos(this.heading) * TRUCK_X;
+      const lz = -Math.sin(this.heading) * TRUCK_X;
+      const frontLeft = ground(this.x + fx + lx, this.z + fz + lz);
+      const frontRight = ground(this.x + fx - lx, this.z + fz - lz);
+      const backLeft = ground(this.x - fx + lx, this.z - fz + lz);
+      const backRight = ground(this.x - fx - lx, this.z - fz - lz);
+      pitch = -Math.atan2(frontLeft + frontRight - backLeft - backRight, 4 * TRUCK_Z);
+      roll = Math.atan2(frontLeft + backLeft - frontRight - backRight, 4 * TRUCK_X);
+      if (rolling) sink = (frontLeft + frontRight + backLeft + backRight) / 4 - height;
+    }
+    const turn = (touching ? TILT_RATE : AIR_LEVEL_RATE) * dt;
+    this.pitch += clamp(pitch - this.pitch, -turn, turn);
+    this.roll += clamp(roll - this.roll, -turn, turn);
+    this.sink += clamp(sink - this.sink, -SETTLE_RATE * dt, SETTLE_RATE * dt);
   }
 
   private turn(dt: number, steer: number, scale: number): void {
@@ -218,7 +321,8 @@ export class Player {
   }
 
   private ollie(): void {
-    this.vy = this.walks ? OLLIE_VY : OLLIE_VY + this.speed * 0.04;
+    const climb = Math.max(0, this.slope(-LIP_SAMPLE, 0) * this.speed);
+    this.vy = this.walks ? OLLIE_VY : OLLIE_VY + this.speed * 0.04 + climb * OLLIE_SLOPE_BOOST;
     this.mode = 'air';
     this.airTime = 0;
     this.ollied = true;
@@ -268,6 +372,8 @@ export class Player {
     this.clampBounds();
 
     if (this.vy < 0) this.tryLand(prevY);
+    // Still rising, but the ground is rising faster: skim it.
+    if (this.mode === 'air') this.y = Math.max(this.y, this.world.groundHeight(this.x, this.z));
   }
 
   private tryLand(prevY: number): void {
@@ -294,13 +400,13 @@ export class Player {
     }
     if (best) {
       this.startGrind(best, bestT, bestLat);
-    } else if (this.y <= 0) {
+    } else if (this.y <= this.world.groundHeight(this.x, this.z)) {
       this.landOnGround();
     }
   }
 
   private landOnGround(): void {
-    this.y = 0;
+    this.y = this.world.groundHeight(this.x, this.z);
     this.vy = 0;
     this.mode = 'ground';
     this.crouchKick = Math.max(this.crouchKick, 0.7);
@@ -310,6 +416,7 @@ export class Player {
     this.events.landed(tricks, this.airTime, this.ollied, 'ground');
     this.ollied = false;
     this.resolveStatics();
+    this.y = this.world.groundHeight(this.x, this.z);
   }
 
   /** Forgiving landings: an unfinished trick snaps to its (symmetric) end pose instead of unwinding. */
