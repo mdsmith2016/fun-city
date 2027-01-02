@@ -11,12 +11,12 @@ Requires Node 20.19+ (developed on Node 25).
 ```sh
 npm install
 npm run dev        # dev server at http://localhost:5173
-npm run build      # typecheck + dist/ (Fun City), dist/CLT/ (Fun CLTy) and dist/cousins/ (Fun Cousins)
+npm run build      # typecheck + dist/ (Fun City), dist/CLT/ (Fun CLTy) and dist/cousins/ (Skate Cousins)
 npm run preview    # serve dist/
 npm run typecheck  # tsc only
 ```
 
-`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/`; **Fun Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/` and `…/fun-city/cousins/`). Locally, dev and preview serve all three at `/`, `/CLT/` and `/cousins/`. Variant packs live in `src/variants/`; a `CLT` or `cousins` segment in the pathname (any case) selects that variant, and the folder names are listed once in `src/variants/paths.ts`. Each variant also names its `backdrop`, the view across the water: Vancouver (Fun City, Fun CLTy) or Perth (Fun Cousins). Serve over http, not `file://`.
+`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/`; **Skate Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/` and `…/fun-city/cousins/`). Locally, dev and preview serve all three at `/`, `/CLT/` and `/cousins/`. Variant packs live in `src/variants/`; a `CLT` or `cousins` segment in the pathname (any case) selects that variant, and the folder names are listed once in `src/variants/paths.ts`. Each variant also names its `backdrop`, the view across the water: Vancouver (Fun City, Fun CLTy) or Perth (Skate Cousins). A variant can also set `freePlay` (only Skate Cousins does; see [Levels and progression](#levels-and-progression)). Serve over http, not `file://`.
 
 ## Controls
 
@@ -32,8 +32,8 @@ npm run typecheck  # tsc only
 | `N` | impossible |
 | `M` | 360 spin |
 | `Esc` | pause menu (resume / back to character select) |
-| `U` | debug: complete the current level/season |
-| `Enter` | dismiss Vee's message box |
+| `U` | debug: complete the current level/season (nothing in free play) |
+| `Enter` | dismiss Vee's message box (free play has none) |
 | `` ` `` | debug overlay (fps, draw calls, speed) |
 
 Menus: `Enter`/`Space` confirm, `A`/`D` pick a skater, `W`/`S` move in the pause menu. Mouse works on the buttons too. Arrow keys mirror WASD.
@@ -44,17 +44,19 @@ Scoring: each new trick bumps the multiplier (x1 -> x1.5 -> x2 ... max x5), repe
 
 ## Levels and progression
 
+The roadmap below is Fun City and Fun CLTy. **Skate Cousins is in free play** (`freePlay` on its variant): both blocks are open from the start with no barriers or signs, choosing a skater goes straight to riding, and there are no Vee messages, collectables, phase label or counters, so nothing advances and `U` does nothing. To bring the roadmap back with new content, drop `freePlay` in `cousins.ts` and give the variant its own `vee` and `collect`.
+
 Two blocks share one layout (`level.ts`) and sit in a line toward the water. **Phase: MVP** is the grey block (every colour collapsed to grey, props reduced to plain boxes); **Phase: RSP** is the colourful block that meets the seawall. Until RSP unlocks, MVP's water-facing edge is closed by construction barriers and "ROADMAP UNDER CONSTRUCTION" signs, with unfinished roads fading out beyond them. Unlocking sinks the barriers for good and raises the RSP block; you can skate back and forth freely.
 
-**Fun City** and **Fun Cousins:** each block holds 12 collectables (4 Jira, 4 clocks, 4 Miro). Collect all 12 to advance. **Fun CLTy:** 10 North Star icons spawn; collecting **9 of 10** advances the phase (the tenth is the joke — you never need it). Placement rules are the same otherwise (~two thirds at grind height).
+**Fun City:** each block holds 12 collectables (4 Jira, 4 clocks, 4 Miro). Collect all 12 to advance. **Fun CLTy:** 10 North Star icons spawn; collecting **9 of 10** advances the phase (the tenth is the joke — you never need it). Placement rules are the same otherwise (~two thirds at grind height).
 
-Completing a phase starts the next (RSP, then **Season: 1**, 2, 3…). Seasons re-randomise collectables and re-dress the skater. Vee copy lives in `src/variants/funCity.ts` and `src/variants/clt.ts` (Fun Cousins reuses Fun City's with its own name).
+Completing a phase starts the next (RSP, then **Season: 1**, 2, 3…). Seasons re-randomise collectables and re-dress the skater. Vee copy lives in `src/variants/funCity.ts` and `src/variants/clt.ts`.
 
 ## Children
 
-Fun Cousins' skaters set `height` (0..1) and optionally `build` (0..1, 0.5 average). A child is the adult rig scaled uniformly about the deck top, with a caricature head on its own neck joint, so knees and feet behave the same at every size. A short leg can't reach the road past the tail, so children push and brake with the back foot beside the board. Leave `height` unset for an adult.
+Skate Cousins' skaters set `height` (0..1) and optionally `build` (0..1, 0.5 average). A child is the adult rig scaled uniformly about the deck top, with a caricature head on its own neck joint, so knees and feet behave the same at every size. A short leg can't reach the road past the tail, so children push and brake with the back foot beside the board. Leave `height` unset for an adult.
 
-Debug: `U` completes the current block as if everything were collected. Nothing is saved; each run starts at MVP. The collectable icons are drawn in `src/game/collectIcons.ts` (swap a draw function for `drawImage` to use real art).
+Debug: `U` completes the current block as if everything were collected (not in free play). Nothing is saved; each run starts at MVP, or with the whole map open in free play. The collectable icons are drawn in `src/game/collectIcons.ts` (swap a draw function for `drawImage` to use real art).
 
 ## Layout
 
@@ -83,7 +85,7 @@ src/
     funCity.ts           Fun City title, roster ref, collect rules, Vee copy
     clt.ts               Fun CLTy variant pack
     cltRoster.ts         the Fun CLTy cast
-    cousins.ts           Fun Cousins variant pack (Fun City content, own cast, Perth backdrop)
+    cousins.ts           Skate Cousins variant pack (own cast, Perth backdrop, free play)
     cousinsRoster.ts     the eight children
     paths.ts             folder each variant is served from (shared with vite.config.ts)
     types.ts             GameVariant

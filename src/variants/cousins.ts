@@ -2,16 +2,17 @@ import { COUSINS_ROSTER } from './cousinsRoster';
 import { funCityVariant } from './funCity';
 import type { GameVariant } from './types';
 
-/** Fun City with a cast of children and Perth across the water. */
+/**
+ * Fun City with a cast of children and Perth across the water, in free play for now. To bring the roadmap back,
+ * drop `freePlay` and give this variant its own `vee` and `collect`.
+ */
 export const cousinsVariant: GameVariant = {
   ...funCityVariant,
   id: 'cousins',
-  documentTitle: 'Fun Cousins',
-  titleHtml: 'Fun <em>Cousins</em>',
+  documentTitle: 'Skate Cousins',
+  titleHtml: 'Skate <em>Cousins</em>',
+  tagline: 'And their furry friends',
   backdrop: 'perth',
+  freePlay: true,
   roster: COUSINS_ROSTER,
-  vee: {
-    ...funCityVariant.vee,
-    start: funCityVariant.vee.start.replace(funCityVariant.documentTitle, 'Fun Cousins'),
-  },
 };

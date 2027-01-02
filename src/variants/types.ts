@@ -33,6 +33,8 @@ export interface GameVariant {
   readonly tagline: string;
   /** Which city sits across the water. */
   readonly backdrop: 'vancouver' | 'perth';
+  /** Just skating: every block open from the start, and no Vee, collectables or progression. */
+  readonly freePlay?: boolean;
   readonly roster: readonly Appearance[];
   readonly vee: Record<VeeEvent, string>;
   readonly progression: ProgressionLabels;
