@@ -81,6 +81,8 @@ export class UI {
     names: string[],
     collectIcons: CollectHudSpec[],
     branding: { titleHtml: string; tagline: string },
+    /** Whether the HUD has the progression label and collectable counters. */
+    private readonly progressHud = true,
   ) {
     this.root = document.createElement('div');
     this.root.id = 'ui';
@@ -276,8 +278,8 @@ export class UI {
 
   showHud(visible: boolean): void {
     this.hud.classList.toggle('show', visible);
-    this.levelLabel.classList.toggle('show', visible);
-    this.collectHost.classList.toggle('show', visible);
+    this.levelLabel.classList.toggle('show', visible && this.progressHud);
+    this.collectHost.classList.toggle('show', visible && this.progressHud);
     if (!visible) this.toastEl.classList.remove('show');
     this.controls.classList.remove('show', 'fade');
     if (visible) {

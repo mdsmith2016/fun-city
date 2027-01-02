@@ -53,6 +53,7 @@ export class Game {
       cap: s.cap,
     })),
     { titleHtml: this.variant.titleHtml, tagline: this.variant.tagline },
+    !this.variant.freePlay,
   );
   private readonly debug: DebugOverlay;
   private readonly loop: GameLoop;
@@ -97,7 +98,7 @@ export class Game {
     this.camera = createCamera();
     this.lights = addDefaultLights(this.scene);
 
-    this.world = buildWorld();
+    this.world = buildWorld({ allOpen: this.variant.freePlay });
     this.backdrop = buildVariantBackdrop(this.scene);
     this.scene.add(this.world.group, this.backdrop.group, this.collectables.group);
 
@@ -186,11 +187,12 @@ export class Game {
     this.pendingUnlock = null;
     this.follow.snap(player.view, 0);
 
-    this.collectables.place(this.world.levelData[0], [s]);
-
     this.phase = 'playing';
     this.ui.show('none');
     this.ui.showHud(true);
+
+    if (this.variant.freePlay) return;
+    this.collectables.place(this.world.levelData[0], [s]);
     this.showVee('start');
   }
 
@@ -307,7 +309,7 @@ export class Game {
           this.pause();
           break;
         }
-        if (k.justPressed('KeyU')) {
+        if (k.justPressed('KeyU') && !this.variant.freePlay) {
           if (this.pendingUnlock) break;
           this.completeLevel();
           break;

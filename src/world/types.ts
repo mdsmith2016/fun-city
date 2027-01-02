@@ -52,7 +52,7 @@ export interface World {
   levelAt(z: number): number;
   /** Unlock the next level. False if everything is already unlocked. */
   unlockNext(): boolean;
-  /** Back to only level 1 unlocked (a new run). */
+  /** Back to the starting levels (a new run). */
   reset(): void;
   /** Animate the gate coming down and the next block rising. */
   update(dt: number): void;

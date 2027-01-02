@@ -23,7 +23,8 @@ const RISE_DEPTH = 8;
 const RISE_TIME = 1.1;
 const DROP_TIME = 0.9;
 
-export function buildWorld(): World {
+/** `allOpen` starts (and resets to) every level unlocked, so the construction gate never shows. */
+export function buildWorld({ allOpen = false }: { allOpen?: boolean } = {}): World {
   const group = new THREE.Group();
 
   const ground = new StaticBatch();
@@ -71,8 +72,11 @@ export function buildWorld(): World {
     unlocked = index + 1;
   };
 
-  reveal(0);
-  placeGate();
+  const openToStart = () => {
+    for (let i = 0; i < (allOpen ? LEVELS.length : 1); i++) reveal(i);
+    placeGate();
+  };
+  openToStart();
 
   const world: World = {
     group,
@@ -102,8 +106,7 @@ export function buildWorld(): World {
       rising = null;
       dropT = -1;
       Object.assign(bounds, initialBounds());
-      reveal(0);
-      placeGate();
+      openToStart();
     },
     unlockNext() {
       if (unlocked >= LEVELS.length) return false;

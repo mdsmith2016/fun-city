@@ -1,7 +1,7 @@
 import type { Appearance } from '../entities/skaterModel';
 
 /**
- * Fun Cousins cast. Each child keeps one top colour, hair and board of their own so all eight are easy to tell apart.
+ * Skate Cousins cast. Each child keeps one top colour, hair and board of their own so all eight are easy to tell apart.
  * Only Neve and Delilah have long hair, only Delilah wears glasses. Seasons draw new clothes from this list alone.
  * Kirby is the family dog, so she wears a dog suit; her clothes here only feed the others' season outfits.
  */
