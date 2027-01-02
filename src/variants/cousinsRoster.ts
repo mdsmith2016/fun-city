@@ -33,7 +33,7 @@ export const COUSINS_ROSTER: Appearance[] = [
     bottomStyle: 'jeans',
     shoes: 0xd9534f,
     board: 0xf72585,
-    dogSuit: { collar: 0xe5262f },
+    dogSuit: { collar: 0xe5262f, selectHop: true },
   },
   {
     name: 'Hamish',

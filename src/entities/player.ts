@@ -114,6 +114,7 @@ export class Player {
     this.airTricks = [];
     this.grindObs = null;
     this.grindInfo = null;
+    this.rig.flaps?.rest();
     this.spinYaw = 0;
     this.pushAmt = 0;
     Object.assign(this.pose, neutralPose());
@@ -617,5 +618,6 @@ export class Player {
     p.boardYaw = yaw;
     p.boardPitch = pitch;
     p.boardLift = boardLift;
+    this.rig.flaps?.step((this.y - this.prev.y) / dt, dt);
   }
 }

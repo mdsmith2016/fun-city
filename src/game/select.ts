@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addDefaultLights, createCamera, type Lights } from '../core/scene';
+import { PlinthHop } from '../entities/plinthHop';
 import { SkaterRig, neutralPose } from '../entities/skaterModel';
 import { getVariant } from '../variants';
 
@@ -21,8 +22,10 @@ export class CharacterSelect {
   private readonly rigs: SkaterRig[] = [];
   private readonly platforms: THREE.Mesh[] = [];
   private readonly scales: number[] = [];
+  private readonly plinthHops: Array<PlinthHop | undefined> = [];
   private time = 0;
   private camX = 0;
+  private prevIndex = 0;
   private readonly lights: Lights;
   private readonly pirateShip = makeSelectPirateShip();
 
@@ -48,6 +51,7 @@ export class CharacterSelect {
       this.scene.add(rig.root);
       this.rigs.push(rig);
       this.scales.push(1);
+      this.plinthHops.push(appearance.dogSuit?.selectHop ? new PlinthHop() : undefined);
 
       const platform = new THREE.Mesh(
         new THREE.CylinderGeometry(0.95, 1.05, 0.12, 10),
@@ -78,6 +82,10 @@ export class CharacterSelect {
 
   update(dt: number): void {
     this.time += dt;
+    if (this.index !== this.prevIndex) {
+      this.plinthHops[this.index]?.nudge();
+      this.prevIndex = this.index;
+    }
     this.camX = lerp(this.camX, this.slotX(this.index), damp(6, dt));
     this.placeCamera();
     this.lights.follow(this.camX, 0, 0);
@@ -95,9 +103,8 @@ export class CharacterSelect {
 
       const sway = Math.sin(this.time * 0.9) * 0.55;
       const lookIn = -Math.sign(rig.root.position.x - this.camX) * 0.3;
+      const hop = this.plinthHops[i];
       const base = rig.appearance.walks ? 0 : Math.PI / 2 - FACE_CAMERA;
-      rig.root.rotation.y = base + (selected ? sway : lookIn);
-
       const pose = neutralPose();
       pose.crouch = selected ? 0.3 + 0.08 * Math.sin(this.time * 3) : 0.2;
       pose.armSpread = selected ? 0.35 + 0.1 * Math.sin(this.time * 2.2) : 0.2;
@@ -106,6 +113,18 @@ export class CharacterSelect {
         pose.armSpread = 0.22;
       }
       if (rig.appearance.walks) pose.crouch *= 0.3;
+
+      rig.root.position.y = 0.12;
+      rig.root.rotation.y = base + (selected ? sway : lookIn);
+      if (hop) {
+        const climb = hop.step(dt);
+        hop.applyPose(pose);
+        rig.root.rotation.y += hop.spinYaw;
+        rig.root.position.y += hop.height;
+        rig.flaps?.step(climb, dt);
+      } else {
+        rig.flaps?.rest();
+      }
       rig.apply(pose);
     });
     this.pirateShip.visible = !!ROSTER[this.index].pirateShip;

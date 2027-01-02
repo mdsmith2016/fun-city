@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getHoodieFrontMaterial, HOODIE_FRONT_PLANE, type HoodieFrontArt } from './hoodieFront';
 import { getLongsleeveLogoMaterial, LONGSLEEVE_LOGO_PLANE, type LongsleeveLogo } from './topLogo';
-import { wearDogSuit } from './dogSuit';
+import { wearDogSuit, type DogSuitFlaps } from './dogSuit';
 import { flatMaterial } from '../utils/lowpoly';
 import { lerp } from '../utils/math';
 
@@ -60,7 +60,7 @@ export interface Appearance {
   /** X eyes and arms-out-front riding stance (Blind Eli). */
   blind?: boolean;
   /** Children only: a furry dog suit worn instead of clothes, hair and shoes. */
-  dogSuit?: { collar: number };
+  dogSuit?: { collar: number; /** Character select: periodic ollies/tricks to show the suit in motion. */ selectHop?: boolean };
   shoes: number;
   board: number;
 }
@@ -274,6 +274,8 @@ export class SkaterRig {
   private readonly child: boolean;
   private readonly girth: number;
   private mouth: THREE.Mesh | null = null;
+  /** Dog suits only: the loose ears and tail. */
+  readonly flaps?: DogSuitFlaps;
 
   constructor(readonly appearance: Appearance) {
     const a = appearance;
@@ -384,7 +386,7 @@ export class SkaterRig {
       this.undress();
       this.addFace();
       const { hips, neck, head, arms, legs } = this;
-      wearDogSuit({ hips, trunk, neck, head, arms, legs }, a.dogSuit.collar);
+      this.flaps = wearDogSuit({ hips, trunk, neck, head, arms, legs }, a.dogSuit.collar);
     }
   }
 

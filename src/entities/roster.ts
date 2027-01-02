@@ -300,7 +300,10 @@ export function randomWardrobe(base: Appearance, pool: readonly Appearance[] = R
     bottom: pick((a) => a.bottom),
     bottomStyle: pick((a) => a.bottomStyle),
     shoes: pick((a) => a.shoes),
-    dogSuit: base.dogSuit && { collar: randomCollar(base.dogSuit.collar) },
+    dogSuit: base.dogSuit && {
+      collar: randomCollar(base.dogSuit.collar),
+      selectHop: base.dogSuit.selectHop,
+    },
   };
 }
 
