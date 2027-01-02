@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep } from '../utils/math';
 import type { CircleCollider } from './types';
 
 /**
- * Fun Cousins' dirt-bike course. The dirt is a heightfield on a grid: the mesh and `height` read the same
+ * Skate Cousins' dirt-bike course. The dirt is a heightfield on a grid: the mesh and `height` read the same
  * triangles, so what you ride is exactly what you see. Everything here is in block-local coordinates except
  * what `buildDirtCourse` hands back.
  */

@@ -41,8 +41,8 @@ export function buildWorld({ allOpen = false }: { allOpen?: boolean } = {}): Wor
     group.add(l.group);
   }
 
-  // Fun Cousins has a dirt-bike course on the first block.
-  const course = getVariant().id === 'cousins' ? buildDirtCourse(LEVELS[0].dz) : null;
+  // Skate Cousins has a dirt-bike course on the first block.
+  const course = getVariant().layout === 'cousins' ? buildDirtCourse(LEVELS[0].dz) : null;
   if (course) {
     built[0].group.add(course.group);
     built[0].circles.push(...course.circles);
