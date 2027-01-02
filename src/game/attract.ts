@@ -8,7 +8,7 @@ import { getVariant } from '../variants';
 
 const ROSTER = getVariant().roster;
 import { Keyboard } from '../input/keyboard';
-import { buildBackdrop } from '../world/skyline';
+import { buildVariantBackdrop } from '../world/backdrop';
 import { buildWorld } from '../world/world';
 import { TRICKS } from './tricks';
 
@@ -62,7 +62,7 @@ export class AttractMode {
   private readonly camera = createCamera(52);
   private readonly lights = addDefaultLights(this.scene);
   private readonly world = buildWorld();
-  private readonly backdrop = buildBackdrop();
+  private readonly backdrop = buildVariantBackdrop(this.scene);
   private readonly input = new AttractInput();
   private player: Player;
   private bag: number[] = [];

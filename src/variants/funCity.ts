@@ -7,6 +7,7 @@ export const funCityVariant: GameVariant = {
   documentTitle: 'Fun City',
   titleHtml: 'Fun <em>City</em>',
   tagline: 'A roadmap planning simulator',
+  backdrop: 'vancouver',
   roster: ROSTER,
   vee: {
     start: `How do you do, fellow skaters? I'm Vee, and I'll be here to guide you through literally every single goddamn second of this crazy adventure.

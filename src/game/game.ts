@@ -9,7 +9,8 @@ import { randomWardrobe, skaterName } from '../entities/roster';
 import { getVariant, type VeeEvent } from '../variants';
 import { Keyboard } from '../input/keyboard';
 import { UI } from '../ui/ui';
-import { buildBackdrop, type Backdrop } from '../world/skyline';
+import { buildVariantBackdrop } from '../world/backdrop';
+import type { Backdrop } from '../world/skyline';
 import type { World } from '../world/types';
 import { buildWorld } from '../world/world';
 import { drawIcon } from './collectIcons';
@@ -52,6 +53,7 @@ export class Game {
       cap: s.cap,
     })),
     { titleHtml: this.variant.titleHtml, tagline: this.variant.tagline },
+    !this.variant.freePlay,
   );
   private readonly debug: DebugOverlay;
   private readonly loop: GameLoop;
@@ -96,12 +98,12 @@ export class Game {
     this.camera = createCamera();
     this.lights = addDefaultLights(this.scene);
 
-    this.world = buildWorld();
-    this.backdrop = buildBackdrop();
+    this.world = buildWorld({ allOpen: this.variant.freePlay });
+    this.backdrop = buildVariantBackdrop(this.scene);
     this.scene.add(this.world.group, this.backdrop.group, this.collectables.group);
 
     this.select = new CharacterSelect();
-    this.follow = new FollowCamera(this.camera, this.world.bounds, this.world.obstacles);
+    this.follow = new FollowCamera(this.camera, this.world.bounds, this.world.obstacles, this.world.groundHeight);
     handleResize(container, this.renderer, [this.camera, this.select.camera]);
 
     this.debug = new DebugOverlay(this.renderer);
@@ -185,11 +187,12 @@ export class Game {
     this.pendingUnlock = null;
     this.follow.snap(player.view, 0);
 
-    this.collectables.place(this.world.levelData[0], [s]);
-
     this.phase = 'playing';
     this.ui.show('none');
     this.ui.showHud(true);
+
+    if (this.variant.freePlay) return;
+    this.collectables.place(this.world.levelData[0], [s]);
     this.showVee('start');
   }
 
@@ -306,7 +309,7 @@ export class Game {
           this.pause();
           break;
         }
-        if (k.justPressed('KeyU')) {
+        if (k.justPressed('KeyU') && !this.variant.freePlay) {
           if (this.pendingUnlock) break;
           this.completeLevel();
           break;
@@ -369,7 +372,9 @@ export class Game {
     const a = Math.sin(this.time * 0.12) * 0.55;
     const z = this.world.spawn.z - 8;
     this.camera.position.set(-34, 3.4, z);
-    this.camera.lookAt(-34 + Math.sin(a) * 100, 24, z - Math.cos(a) * 100);
+    // Perth aims lower: at Vancouver's height the Bell Tower sits behind the title lettering.
+    const aimY = this.variant.backdrop === 'perth' ? 6 : 24;
+    this.camera.lookAt(-34 + Math.sin(a) * 100, aimY, z - Math.cos(a) * 100);
     this.camera.fov = 62;
     this.camera.updateProjectionMatrix();
     this.lights.follow(-34, 0, z - 4);

@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
 
-export type SurfaceKind = 'rail' | 'ledge' | 'wall' | 'bench' | 'curb' | 'barrier';
+export type SurfaceKind =
+  | 'rail' | 'ledge' | 'wall' | 'bench' | 'curb' | 'barrier'
+  | 'beam' | 'vault' | 'mat' | 'table' | 'bbq';
 
 /** A grindable/slideable thing: a line segment on the ground plane with a width and a flat top at height `top`. */
 export interface Obstacle {
@@ -41,6 +43,8 @@ export interface World {
   /** Mutated in place as the playable area grows. */
   bounds: Bounds;
   spawn: { x: number; z: number; heading: number };
+  /** Height of the rideable ground at a point; 0 except where a variant has terrain. */
+  readonly groundHeight: (x: number, z: number) => number;
   readonly levelCount: number;
   /** Per-level colliders (world space), whether or not the level is unlocked. For placing things on a level. */
   readonly levelData: ReadonlyArray<{ obstacles: readonly Obstacle[]; circles: readonly CircleCollider[]; dz: number }>;
@@ -52,7 +56,7 @@ export interface World {
   levelAt(z: number): number;
   /** Unlock the next level. False if everything is already unlocked. */
   unlockNext(): boolean;
-  /** Back to only level 1 unlocked (a new run). */
+  /** Back to the starting levels (a new run). */
   reset(): void;
   /** Animate the gate coming down and the next block rising. */
   update(dt: number): void;

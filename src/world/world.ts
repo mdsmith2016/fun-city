@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { StaticBatch } from '../utils/batch';
+import { getVariant } from '../variants';
+import { buildDirtCourse } from './dirtCourse';
 import { buildGate } from './gate';
+import { variantBlock } from './layouts';
 import { buildLevel, type LevelBuild, type LevelOptions } from './level';
 import type { Bounds, World } from './types';
 
@@ -23,7 +26,8 @@ const RISE_DEPTH = 8;
 const RISE_TIME = 1.1;
 const DROP_TIME = 0.9;
 
-export function buildWorld(): World {
+/** `allOpen` starts (and resets to) every level unlocked, so the construction gate never shows. */
+export function buildWorld({ allOpen = false }: { allOpen?: boolean } = {}): World {
   const group = new THREE.Group();
 
   const ground = new StaticBatch();
@@ -31,10 +35,17 @@ export function buildWorld(): World {
   group.add(ground.build({ receive: true }));
 
   // Locked levels stay built but invisible: they cost nothing to draw until they unlock.
-  const built: LevelBuild[] = LEVELS.map((opts) => buildLevel(opts));
+  const built: LevelBuild[] = LEVELS.map((opts, i) => buildLevel({ ...opts, ...variantBlock(i) }));
   for (const l of built) {
     l.group.visible = false;
     group.add(l.group);
+  }
+
+  // Skate Cousins has a dirt-bike course on the first block.
+  const course = getVariant().layout === 'cousins' ? buildDirtCourse(LEVELS[0].dz) : null;
+  if (course) {
+    built[0].group.add(course.group);
+    built[0].circles.push(...course.circles);
   }
 
   const gate = buildGate(HALF_WIDTH);
@@ -71,8 +82,11 @@ export function buildWorld(): World {
     unlocked = index + 1;
   };
 
-  reveal(0);
-  placeGate();
+  const openToStart = () => {
+    for (let i = 0; i < (allOpen ? LEVELS.length : 1); i++) reveal(i);
+    placeGate();
+  };
+  openToStart();
 
   const world: World = {
     group,
@@ -80,6 +94,7 @@ export function buildWorld(): World {
     circles,
     bounds,
     spawn: { x: -18, z: LEVELS[0].dz + 12, heading: Math.PI },
+    groundHeight: course?.height ?? (() => 0),
     levelCount: LEVELS.length,
     levelData: built.map((l, i) => ({ obstacles: l.obstacles, circles: l.circles, dz: LEVELS[i].dz })),
     get unlocked() {
@@ -102,8 +117,7 @@ export function buildWorld(): World {
       rising = null;
       dropT = -1;
       Object.assign(bounds, initialBounds());
-      reveal(0);
-      placeGate();
+      openToStart();
     },
     unlockNext() {
       if (unlocked >= LEVELS.length) return false;
