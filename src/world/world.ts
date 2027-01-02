@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { StaticBatch } from '../utils/batch';
 import { buildGate } from './gate';
+import { variantBlock } from './layouts';
 import { buildLevel, type LevelBuild, type LevelOptions } from './level';
 import type { Bounds, World } from './types';
 
@@ -32,7 +33,7 @@ export function buildWorld({ allOpen = false }: { allOpen?: boolean } = {}): Wor
   group.add(ground.build({ receive: true }));
 
   // Locked levels stay built but invisible: they cost nothing to draw until they unlock.
-  const built: LevelBuild[] = LEVELS.map((opts) => buildLevel(opts));
+  const built: LevelBuild[] = LEVELS.map((opts, i) => buildLevel({ ...opts, ...variantBlock(i) }));
   for (const l of built) {
     l.group.visible = false;
     group.add(l.group);

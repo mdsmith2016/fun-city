@@ -35,6 +35,8 @@ export interface GameVariant {
   readonly backdrop: 'vancouver' | 'perth';
   /** Just skating: every block open from the start, and no Vee, collectables or progression. */
   readonly freePlay?: boolean;
+  /** The variant's own block layouts, with the first block in full colour. Unset: the standard blocks. */
+  readonly layout?: 'cousins';
   readonly roster: readonly Appearance[];
   readonly vee: Record<VeeEvent, string>;
   readonly progression: ProgressionLabels;

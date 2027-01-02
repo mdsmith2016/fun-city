@@ -3,8 +3,8 @@ import { funCityVariant } from './funCity';
 import type { GameVariant } from './types';
 
 /**
- * Fun City with a cast of children and Perth across the water, in free play for now. To bring the roadmap back,
- * drop `freePlay` and give this variant its own `vee` and `collect`.
+ * Fun City with a cast of children, its own block layouts and Perth across the water, in free play for now.
+ * To bring the roadmap back, drop `freePlay` and give this variant its own `vee` and `collect`.
  */
 export const cousinsVariant: GameVariant = {
   ...funCityVariant,
@@ -14,5 +14,6 @@ export const cousinsVariant: GameVariant = {
   tagline: 'And their furry friends',
   backdrop: 'perth',
   freePlay: true,
+  layout: 'cousins',
   roster: COUSINS_ROSTER,
 };

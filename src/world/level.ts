@@ -15,6 +15,20 @@ export interface LevelOptions {
   north: 'seawall' | 'open';
   south: 'buildings' | 'open';
   dz: number;
+  /** Rebuilds the plaza; streets, walkway and perimeter stay. */
+  layout?: BlockLayout;
+}
+
+/** Parts of the standard block a variant replaces; whatever it leaves unset stays as it is. */
+export interface BlockLayout {
+  /** Stands in for the standard plaza rails, ledges, walls and benches. */
+  plaza?(ctx: Ctx): void;
+  /** Standard trees inside one of the layout's areas are left out. */
+  blocks?(x: number, z: number): boolean;
+  /** Stands in for the west row of buildings. */
+  west?: readonly Row[];
+  /** Plaza checker colours. Unset: the standard pale tiles. */
+  tiles?: readonly [number, number];
 }
 
 export interface LevelBuild {
@@ -65,9 +79,9 @@ export function toGrey(hex: number): number {
 }
 
 /** Rotation about Y that maps a box's local +X axis onto the world direction (dx, dz). */
-const yawForDir = (dx: number, dz: number) => Math.atan2(-dz, dx);
+export const yawForDir = (dx: number, dz: number) => Math.atan2(-dz, dx);
 
-interface Ctx {
+export interface Ctx {
   /** Props: cast and receive shadows. */
   solid: StaticBatch;
   /** Ground paint: receives shadows only. */
@@ -81,6 +95,7 @@ interface Ctx {
   simple: boolean;
   north: LevelOptions['north'];
   south: LevelOptions['south'];
+  layout?: BlockLayout;
 }
 
 export function buildLevel(opts: LevelOptions): LevelBuild {
@@ -95,6 +110,7 @@ export function buildLevel(opts: LevelOptions): LevelBuild {
     simple: opts.theme === 'grey',
     north: opts.north,
     south: opts.south,
+    layout: opts.layout,
   };
 
   buildGround(ctx);
@@ -114,7 +130,7 @@ export function buildLevel(opts: LevelOptions): LevelBuild {
 // Ground: plaza, two streets, sidewalks, seawall. Everything is flat at y = 0.
 // ---------------------------------------------------------------------------
 
-function slab(ctx: Ctx, x0: number, x1: number, z0: number, z1: number, color: number, y = 0, thick = 0.02) {
+export function slab(ctx: Ctx, x0: number, x1: number, z0: number, z1: number, color: number, y = 0, thick = 0.02) {
   ctx.ground.box(x1 - x0, thick, z1 - z0, color, (x0 + x1) / 2, y - thick / 2, (z0 + z1) / 2);
 }
 
@@ -132,7 +148,8 @@ function checker(ctx: Ctx, x0: number, z0: number, nx: number, nz: number, size:
 
 function buildGround(ctx: Ctx) {
   // Plaza: x -60..20, z -42..22, 8m checker.
-  checker(ctx, -60, -42, 10, 8, 8, C.plazaA, C.plazaB);
+  const [ca, cb] = ctx.layout?.tiles ?? [C.plazaA, C.plazaB];
+  checker(ctx, -60, -42, 10, 8, 8, ca, cb);
   slab(ctx, -60, 24, 22, 24, C.pavement);
   slab(ctx, 20, 24, -42, 22, C.pavement);
 
@@ -190,7 +207,7 @@ function buildGround(ctx: Ctx) {
 // ---------------------------------------------------------------------------
 
 /** Register a collider in world space and return the local-space obstacle used for building visuals. */
-function addObstacle(
+export function addObstacle(
   ctx: Ctx,
   kind: SurfaceKind,
   ax: number, az: number, bx: number, bz: number,
@@ -203,12 +220,12 @@ function addObstacle(
   return { kind, ax, az, bx, bz, len, dx, dz, hw, top };
 }
 
-function addCircle(ctx: Ctx, x: number, z: number, r: number, height: number) {
+export function addCircle(ctx: Ctx, x: number, z: number, r: number, height: number) {
   ctx.circles.push({ x, z: z + ctx.dz, r, height });
 }
 
 /** Box aligned with the segment a->b. `across` is its width, `offset` shifts it sideways (left normal). */
-function segBox(
+export function segBox(
   ctx: Ctx, o: Obstacle, across: number, height: number, yBase: number,
   color: number, offset = 0, extend = 0, shrink = 0,
 ) {
@@ -217,11 +234,11 @@ function segBox(
   ctx.solid.box(o.len + extend - shrink, height, across, color, mx, yBase + height / 2, mz, yawForDir(o.dx, o.dz));
 }
 
-function pointOn(o: Obstacle, t: number, offset = 0): [number, number] {
+export function pointOn(o: Obstacle, t: number, offset = 0): [number, number] {
   return [o.ax + o.dx * t - o.dz * offset, o.az + o.dz * t + o.dx * offset];
 }
 
-function rail(ctx: Ctx, ax: number, az: number, bx: number, bz: number, top = 0.55) {
+export function rail(ctx: Ctx, ax: number, az: number, bx: number, bz: number, top = 0.55) {
   const o = addObstacle(ctx, 'rail', ax, az, bx, bz, 0.05, top);
   segBox(ctx, o, 0.07, 0.07, top - 0.07, C.steel);
   const posts = ctx.simple ? 2 : Math.max(2, Math.ceil(o.len / 2.8) + 1);
@@ -232,14 +249,14 @@ function rail(ctx: Ctx, ax: number, az: number, bx: number, bz: number, top = 0.
   }
 }
 
-function ledge(ctx: Ctx, ax: number, az: number, bx: number, bz: number, top = 0.45, hw = 0.4) {
+export function ledge(ctx: Ctx, ax: number, az: number, bx: number, bz: number, top = 0.45, hw = 0.4) {
   const o = addObstacle(ctx, 'ledge', ax, az, bx, bz, hw, top);
   segBox(ctx, o, hw * 2, top - 0.02, 0, C.ledge);
   if (!ctx.simple) segBox(ctx, o, hw * 2 + 0.04, 0.05, top - 0.05, C.ledgeLip, 0, 0.04);
   else segBox(ctx, o, hw * 2, 0.02, top - 0.02, C.ledge);
 }
 
-function wall(ctx: Ctx, ax: number, az: number, bx: number, bz: number, top = 0.75, hw = 0.25) {
+export function wall(ctx: Ctx, ax: number, az: number, bx: number, bz: number, top = 0.75, hw = 0.25) {
   const o = addObstacle(ctx, 'wall', ax, az, bx, bz, hw, top);
   segBox(ctx, o, hw * 2, top - 0.02, 0, C.wall);
   if (!ctx.simple) segBox(ctx, o, hw * 2 + 0.06, 0.07, top - 0.07, C.wallCap, 0, 0.06);
@@ -262,7 +279,7 @@ function barrier(ctx: Ctx, ax: number, az: number, bx: number, bz: number) {
   }
 }
 
-function bench(ctx: Ctx, cx: number, cz: number, dirX: number, dirZ: number, len = 2.2) {
+export function bench(ctx: Ctx, cx: number, cz: number, dirX: number, dirZ: number, len = 2.2) {
   const top = 0.5;
   const hw = 0.28;
   const h = len / 2;
@@ -302,7 +319,7 @@ function lamp(ctx: Ctx, x: number, z: number, armDx = 0, armDz = 1) {
   addCircle(ctx, x, z, 0.2, 5);
 }
 
-function buildProps(ctx: Ctx) {
+function buildPlaza(ctx: Ctx) {
   // --- Plaza rails: a flat bar, a pair, a diagonal, a long one for lines.
   rail(ctx, -48, -5, -30, -5);
   rail(ctx, -22, -32, -22, -14);
@@ -326,6 +343,11 @@ function buildProps(ctx: Ctx) {
   bench(ctx, -6, -8, 1, 0);
   bench(ctx, 10, -2, 0, 1);
   bench(ctx, 10, 6, 0, 1);
+}
+
+function buildProps(ctx: Ctx) {
+  if (ctx.layout?.plaza) ctx.layout.plaza(ctx);
+  else buildPlaza(ctx);
 
   // --- Curbs between the plaza/walkways and the streets, with gaps so you can roll across.
   curb(ctx, -58, 24, -12, 24);
@@ -352,7 +374,7 @@ function buildProps(ctx: Ctx) {
 
   // --- Decoration with light collision.
   for (const [x, z] of [[-52, 4], [-4, 18], [18, -38], [18, 18], [46, -36], [46, 18], [57, 18], [-56, 20], [-18, 20]]) {
-    tree(ctx, x, z, 0.9 + ((x * 7 + z * 3) % 5) * 0.04);
+    if (!ctx.layout?.blocks?.(x, z)) tree(ctx, x, z, 0.9 + ((x * 7 + z * 3) % 5) * 0.04);
   }
   for (const [x, z] of [[22, -30], [22, -10], [22, 10], [46, -30], [46, -2], [46, 14], [-30, 22], [-6, 22], [-50, 22]]) {
     lamp(ctx, x, z, x > 30 ? -1 : 1, 0);
@@ -376,12 +398,12 @@ export function tower(
   }
 }
 
-type Row = [cx: number, cz: number, w: number, d: number, h: number, body: number];
+export type Row = [cx: number, cz: number, w: number, d: number, h: number, body: number];
 
 function buildPerimeter(ctx: Ctx) {
   const glass = 0x394b5c;
   // The north-most ones are low so the skyline shows over them.
-  const west: Row[] = [
+  const west: readonly Row[] = ctx.layout?.west ?? [
     [-76, -30, 28, 24, 14, 0xb69a82],
     [-78, -4, 32, 26, 30, 0x8d9aa5],
     [-76, 26, 28, 34, 26, 0xc4b8a4],
