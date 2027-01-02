@@ -112,6 +112,8 @@ function sampleGrid(): (x: number, z: number) => number {
 const DIRT = 0x9c6a40;
 const RUT = 0x74492b;
 const LOOSE = 0xb0845a;
+/** Off the track, dirt thinner than this is left off so the mounds get a clean edge. */
+const VERGE = 0.012;
 
 /** Bands across the track, by distance from the centreline. Each is cut cleanly out of the heightfield. */
 const BANDS: ReadonlyArray<{ from: number; to: number; color: number }> = [
@@ -157,11 +159,10 @@ function buildDirt(height: (x: number, z: number) => number): THREE.Mesh {
     return { x, y: height(x, z), z, off: offTrack(x, z) };
   };
   const emit = (triangle: Vertex[]) => {
-    // Flat ground is only dirt on the track itself; off it the paving shows.
-    const mound = triangle.some((v) => v.y > 0);
     for (const band of BANDS) {
-      if (!mound && band.color === LOOSE) continue;
-      const poly = clip(clip(triangle, (v) => v.off - band.from), (v) => band.to - v.off);
+      let poly = clip(clip(triangle, (v) => v.off - band.from), (v) => band.to - v.off);
+      // Flat ground is only dirt on the track itself; off it the paving shows.
+      if (band.color === LOOSE) poly = clip(poly, (v) => v.y - VERGE);
       const out = positions.get(band.color)!;
       for (let k = 1; k + 1 < poly.length; k++) {
         for (const v of [poly[0], poly[k], poly[k + 1]]) out.push(v.x, v.y, v.z);
@@ -182,7 +183,8 @@ function buildDirt(height: (x: number, z: number) => number): THREE.Mesh {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
     geo.computeVertexNormals();
-    batch.add(geo, () => shade.set(color).multiplyScalar(0.94 + rand() * 0.12));
+    // Crests catch a little more light, which makes the jumps and banking readable from the saddle.
+    batch.add(geo, (_x, y) => shade.set(color).multiplyScalar(0.92 + rand() * 0.1 + y * 0.22));
     geo.dispose();
   }
   // Start line.
