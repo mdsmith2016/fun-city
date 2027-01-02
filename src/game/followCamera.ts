@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { Bounds, Obstacle } from '../world/types';
+import type { Bounds, Obstacle, World } from '../world/types';
 import { clamp, damp, lerp, lerpAngle } from '../utils/math';
 
 export interface FollowTarget {
@@ -9,6 +9,9 @@ export interface FollowTarget {
   /** Heading in radians; forward is (sin h, cos h). */
   h: number;
 }
+
+/** The camera never gets closer to the ground than this. */
+const GROUND_CLEARANCE = 1.4;
 
 /** Third-person chase camera: sits behind the skater, swings round lazily when they turn, widens FOV with speed. */
 export class FollowCamera {
@@ -21,6 +24,7 @@ export class FollowCamera {
     readonly camera: THREE.PerspectiveCamera,
     private readonly bounds: Bounds,
     private readonly obstacles: Obstacle[],
+    private readonly groundHeight: World['groundHeight'],
   ) {}
 
   snap(t: FollowTarget, speed = 0): void {
@@ -41,7 +45,7 @@ export class FollowCamera {
     const cx = Math.min(this.bounds.maxX + m, Math.max(this.bounds.minX - m, t.x - sx * dist));
     const cz = Math.min(this.bounds.maxZ + m, Math.max(this.bounds.minZ - m, t.z - sz * dist));
     // Don't let the camera sit inside a low wall/ledge: ride up over it.
-    let wantY = 2.2 + this.focusY * 0.7;
+    let wantY = Math.max(2.2 + this.focusY * 0.7, this.groundHeight(cx, cz) + GROUND_CLEARANCE);
     for (const o of this.obstacles) {
       const t = clamp((cx - o.ax) * o.dx + (cz - o.az) * o.dz, 0, o.len);
       const ox = cx - (o.ax + o.dx * t);

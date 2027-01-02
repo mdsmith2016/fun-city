@@ -43,6 +43,8 @@ export interface World {
   /** Mutated in place as the playable area grows. */
   bounds: Bounds;
   spawn: { x: number; z: number; heading: number };
+  /** Height of the rideable ground at a point; 0 except where a variant has terrain. */
+  readonly groundHeight: (x: number, z: number) => number;
   readonly levelCount: number;
   /** Per-level colliders (world space), whether or not the level is unlocked. For placing things on a level. */
   readonly levelData: ReadonlyArray<{ obstacles: readonly Obstacle[]; circles: readonly CircleCollider[]; dz: number }>;
