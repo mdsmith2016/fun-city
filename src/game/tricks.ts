@@ -47,6 +47,11 @@ const SURFACE_LABEL: Record<Exclude<SurfaceKind, 'rail'>, string> = {
   bench: 'Bench',
   curb: 'Curb',
   barrier: 'Barrier',
+  beam: 'Beam',
+  vault: 'Vault',
+  mat: 'Mat',
+  table: 'Table',
+  bbq: 'BBQ',
 };
 
 /**

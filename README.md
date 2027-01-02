@@ -16,7 +16,7 @@ npm run preview    # serve dist/
 npm run typecheck  # tsc only
 ```
 
-`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/`; **Skate Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/` and `…/fun-city/cousins/`). Locally, dev and preview serve all three at `/`, `/CLT/` and `/cousins/`. Variant packs live in `src/variants/`; a `CLT` or `cousins` segment in the pathname (any case) selects that variant, and the folder names are listed once in `src/variants/paths.ts`. Each variant also names its `backdrop`, the view across the water: Vancouver (Fun City, Fun CLTy) or Perth (Skate Cousins). A variant can also set `freePlay` (only Skate Cousins does; see [Levels and progression](#levels-and-progression)). Serve over http, not `file://`.
+`dist/` is a plain static site with relative asset paths. **Fun City** lives at the site root; **Fun CLTy** at `dist/CLT/`; **Skate Cousins** at `dist/cousins/` (GitHub Pages: `…/fun-city/`, `…/fun-city/CLT/` and `…/fun-city/cousins/`). Locally, dev and preview serve all three at `/`, `/CLT/` and `/cousins/`. Variant packs live in `src/variants/`; a `CLT` or `cousins` segment in the pathname (any case) selects that variant, and the folder names are listed once in `src/variants/paths.ts`. Each variant also names its `backdrop`, the view across the water: Vancouver (Fun City, Fun CLTy) or Perth (Skate Cousins). Skate Cousins also sets `layout`, so its first block is in full colour with a gymnastics area and a backyard alfresco (the others keep the grey MVP block). A variant can also set `freePlay` (only Skate Cousins does; see [Levels and progression](#levels-and-progression)). Serve over http, not `file://`.
 
 ## Controls
 
@@ -44,7 +44,7 @@ Scoring: each new trick bumps the multiplier (x1 -> x1.5 -> x2 ... max x5), repe
 
 ## Levels and progression
 
-The roadmap below is Fun City and Fun CLTy. **Skate Cousins is in free play** (`freePlay` on its variant): both blocks are open from the start with no barriers or signs, choosing a skater goes straight to riding, and there are no Vee messages, collectables, phase label or counters, so nothing advances and `U` does nothing. To bring the roadmap back with new content, drop `freePlay` in `cousins.ts` and give the variant its own `vee` and `collect`.
+The roadmap below is Fun City and Fun CLTy. **Skate Cousins is in free play** (`freePlay` on its variant): both blocks are open from the start with no barriers or signs, choosing a skater goes straight to riding, and there are no Vee messages, collectables, phase label or counters, so nothing advances and `U` does nothing. Its first block has its own layout (`cousinsBlocks.ts`, with `gymnastics.ts` and `alfresco.ts`), where slides read Beam, Vault, Mat, Table and BBQ. To bring the roadmap back with new content, drop `freePlay` in `cousins.ts` and give the variant its own `vee` and `collect`.
 
 Two blocks share one layout (`level.ts`) and sit in a line toward the water. **Phase: MVP** is the grey block (every colour collapsed to grey, props reduced to plain boxes); **Phase: RSP** is the colourful block that meets the seawall. Until RSP unlocks, MVP's water-facing edge is closed by construction barriers and "ROADMAP UNDER CONSTRUCTION" signs, with unfinished roads fading out beyond them. Unlocking sinks the barriers for good and raises the RSP block; you can skate back and forth freely.
 
@@ -100,6 +100,10 @@ src/
     gate.ts              construction barriers, canvas-texture signs, fading roads
     backdrop.ts          builds the active variant's backdrop (Vancouver or Perth)
     skyline.ts           Vancouver: sky, water, mountains, Canada Place, Lions Gate Bridge, Harbour Centre, Science World
+    layouts.ts           gives each block the active variant's own layout, if it has one
+    cousinsBlocks.ts     Skate Cousins: first-block props, and the west buildings that frame the Bell Tower
+    gymnastics.ts        gym floor, vaulting horse, parallel bars, balance beam, crash mats
+    alfresco.ts          backyard patio: roof, table and benches, barbecue, shell sandpit
     perth.ts             Perth: Swan River, beach, Bell Tower, Crawley boatshed, Elizabeth Quay rings, Matagarup Bridge
     types.ts             Obstacle / World types
   ui/
